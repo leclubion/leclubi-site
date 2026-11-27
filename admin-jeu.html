@@ -32,9 +32,9 @@ section[hidden]{display:none}h1.st{font-size:18px;margin:14px 0 10px;color:var(-
   <div id="zone" hidden>
     <nav id="anav" aria-label="Sections de l'admin">
       <div class="ag"><button type="button" class="g ab" data-g="cb">Card Battle ▾</button><div class="am" hidden><a href="#" data-go="etat">État et récompenses</a><a href="#" data-go="joueurs">Joueurs</a><a href="#" data-go="paiements">Paiements ClubiGold</a></div></div>
-      <div class="ag"><button type="button" class="g ab" data-g="jdj">Jeu du jour ▾</button><div class="am" hidden><a href="#" data-go="jdj-rapide">Démarrage rapide</a><a href="#" data-go="jdj-liste">Liste des jeux</a><a href="#" data-go="jdj-ajout">Ajouter un jeu à deviner</a><a href="#" data-go="jdj-prets">Jeux préparés</a></div></div>
+      <div class="ag"><button type="button" class="g ab" data-g="jdj">Jeu du jour ▾</button><div class="am" hidden><a href="#" data-go="jdj-planning">Planning des semaines</a><a href="#" data-go="jdj-rapide">Démarrage rapide</a><a href="#" data-go="jdj-liste">Liste des jeux</a><a href="#" data-go="jdj-ajout">Ajouter un jeu à deviner</a><a href="#" data-go="jdj-prets">Jeux préparés</a></div></div>
       <div class="ag"><button type="button" class="g ab" data-g="def">Défis ▾</button><div class="am" hidden><a href="#" data-go="defis">Défis de la semaine</a><a href="#" data-go="donner">Donner à la main</a></div></div>
-      <div class="ag"><button type="button" class="g ab" data-g="vw">Viewers ▾</button><div class="am" hidden><a href="#" data-go="props">Propositions</a><a href="#" data-go="fiches">Fiches des viewers</a><a href="#" data-go="arcade">Cartes Arcade</a><a href="#" data-go="collections">Collections des viewers</a><a href="#" data-go="journal">Journal des cartes</a></div></div>
+      <div class="ag"><button type="button" class="g ab" data-g="vw">Viewers ▾</button><div class="am" hidden><a href="#" data-go="props">Propositions</a><a href="#" data-go="fiches">Fiches des viewers</a><a href="#" data-go="arcade">Cartes Arcade</a><a href="#" data-go="boosters">Boosters du site</a><a href="#" data-go="collections">Collections des viewers</a><a href="#" data-go="journal">Journal des cartes</a></div></div>
     </nav>
     <section data-sec="etat" hidden>
 <h1 class="st">État et récompenses</h1>
@@ -73,11 +73,20 @@ section[hidden]{display:none}h1.st{font-size:18px;margin:14px 0 10px;color:var(-
     <p style="margin-top:0">Pour un défi « Tu valides toi-même », un cadeau ou un événement. Écris le pseudo Twitch (en minuscules) du viewer, qui doit s'être déjà connecté au moins une fois sur le site.</p>
     <div class="row"><input id="glogin" placeholder="pseudo twitch" style="min-width:160px"><select id="gtype"><option value="titre">Un titre libre</option><option value="defi">Les récompenses d'un défi</option></select><input id="gval" placeholder="Titre à donner" style="min-width:200px"><button id="give" type="button" class="g">Donner</button><span id="gmsg"></span></div>
     </section>
+    <section data-sec="jdj-planning" hidden>
+<h1 class="st">Planning des semaines</h1>
+    <div class="box"><b>Comment ça marche</b><br>Ce tableau montre le jeu que le site affichera chaque jour. « Programmé » : le jeu a une date, il passera ce jour-là. « Automatique » : aucune date, le site prend le jeu suivant de sa rotation, et un jeu déjà passé peut revenir.<br>
+      Le bouton ci-dessous donne une date à chaque jour des prochaines semaines : d'abord tes jeux préparés qui ne sont <b>pas encore passés</b>, puis les <b>100 nouveaux jeux</b> fournis (16 par format, tirés de ta liste, et 4 PixelPelé). Un jeu déjà passé n'est jamais repris, et un même jeu ne passe pas deux fois, même dans deux formats différents. Tu peux recliquer plus tard pour ajouter des semaines : les jours qui ont déjà une date ne changent pas.</div>
+    <div class="row" style="margin-top:10px"><label class="f">Semaines à programmer<select id="plsem"><option value="4">4 semaines</option><option value="8">8 semaines</option><option value="12">12 semaines</option><option value="16" selected>16 semaines</option><option value="20">20 semaines</option><option value="26">26 semaines</option></select></label>
+      <button id="plgo" type="button">Programmer ces semaines sans doublon</button><button id="plmaj" type="button" class="g">Actualiser</button><span id="plmsg" style="font-size:13px"></span></div>
+    <div class="box" id="plres" style="margin-top:10px" hidden></div>
+    <div class="w" style="margin-top:10px"><table><thead><tr><th>Jour</th><th>Format</th><th>Jeu à deviner</th><th>Mode</th><th>État</th><th></th></tr></thead><tbody id="pltab"></tbody></table></div>
+    </section>
     <section data-sec="jdj-rapide" hidden>
 <h1 class="st">Démarrage rapide</h1>
-    <div class="box"><b>Comment ça marche</b><br>Chaque jour de la semaine a son mini-jeu : lundi PixelPelé, mardi Silhouette, mercredi Emoji, jeudi Pendu, vendredi Zoom, samedi Indices, dimanche Résumé caviardé. Pour chaque format, tu prépares autant de jeux à deviner que tu veux : le site les fait tourner tout seul, une semaine après l'autre. Tu peux aussi choisir une date précise pour un jeu.<br>
+    <div class="box"><b>Comment ça marche</b><br>Chaque jour de la semaine a son mini-jeu : lundi PixelPelé, mardi Anagramme, mercredi Emoji, jeudi Pendu, vendredi Mots-clés, samedi Indices, dimanche Résumé caviardé. Pour chaque format, tu prépares autant de jeux à deviner que tu veux : sans date, le site les fait tourner tout seul, une semaine après l'autre. Pour voir ce qui passera chaque jour et donner des dates sans doublon, ouvre « Planning des semaines ».<br>
       1. Remplis d'abord la <b>liste des jeux</b> (c'est elle qui sert aux suggestions des joueurs et au format Indices). 2. Ajoute les <b>jeux à deviner</b>. Les images sont préparées toutes seules dans ton navigateur : tu n'envoies que l'image de départ.</div>
-    <div class="box" id="qdep"><b>Démarrage rapide</b><br>Pour ne pas partir de zéro : tu peux ajouter une <b>liste de départ de 1339 jeux</b> (toutes les grandes sagas, du rétro à aujourd'hui, tous les genres) et <b>104 jeux à deviner prêts</b> (emoji, pendu, indices, résumé caviardé). Rien n'est écrasé : les doublons sont ignorés. Les images (PixelPelé, Silhouette, Zoom) restent à faire avec tes artworks. Le bouton 1 complète aussi la « perspective » des jeux déjà présents.<div class="row" style="margin-top:8px"><button id="qdepl" type="button">1. Ajouter la liste de départ</button><button id="qdepp" type="button">2. Ajouter les jeux à deviner prêts</button><button id="qdepx" type="button">3. Ajouter les 9 PixelPelé (images fournies)</button><button id="qdepr" type="button">4. Remplacer les 20 résumés caviardés (version plus difficile)</button><span id="qdepm" style="color:var(--muted);font-size:13px"></span></div></div>
+    <div class="box" id="qdep"><b>Démarrage rapide</b><br>Pour ne pas partir de zéro : tu peux ajouter une <b>liste de départ de 1339 jeux</b> (toutes les grandes sagas, du rétro à aujourd'hui, tous les genres) et <b>104 jeux à deviner prêts</b> (emoji, pendu, indices, résumé caviardé). Rien n'est écrasé : les doublons sont ignorés. Les images du PixelPelé restent à faire avec tes artworks. Le bouton 1 complète aussi la « perspective » des jeux déjà présents.<div class="row" style="margin-top:8px"><button id="qdepl" type="button">1. Ajouter la liste de départ</button><button id="qdepp" type="button">2. Ajouter les jeux à deviner prêts</button><button id="qdepx" type="button">3. Ajouter les 9 PixelPelé (images fournies)</button><button id="qdepr" type="button">4. Remplacer les 20 résumés caviardés (version plus difficile)</button><span id="qdepm" style="color:var(--muted);font-size:13px"></span></div></div>
     </section>
     <section data-sec="jdj-liste" hidden>
 <h1 class="st">Liste des jeux</h1>
@@ -119,6 +128,16 @@ section[hidden]{display:none}h1.st{font-size:18px;margin:14px 0 10px;color:var(-
 <h1 class="st">Cartes Arcade (donner une carte à un viewer)</h1>
     <p>Pour tester, ou pour faire un geste : donne une carte Arcade à un viewer (écris son pseudo Twitch en minuscules). Pour tester le coffre caché, donne-lui « la-cle-ancienne ». « Un tirage » lui offre un choix 1 parmi 3 supplémentaire.</p>
     <div class="row"><input id="adlog" placeholder="pseudo twitch"><input id="adcarte" placeholder="identifiant de la carte, ex. la-cle-ancienne" style="min-width:260px"><button id="adbtn" type="button">Donner la carte</button><button id="adtir" type="button">Offrir un tirage</button><span id="admsg" style="color:var(--muted);font-size:13px"></span></div>
+    </section>
+    <section data-sec="boosters" hidden>
+<h1 class="st">Boosters du site</h1>
+    <p>Les boosters que les viewers ouvrent sur le site avec leurs points de boutique. Le tirage est fait par le serveur, avec les mêmes chances qu'en live. Chaque carte est écrite dans le journal du serveur et envoyée à ton tableur Google « Cartes gagnées », comme une carte gagnée en live. Les cartes Arcade vont dans la collection Arcade du viewer.</p>
+    <div class="box" id="boetat"></div>
+    <div class="row" style="margin-top:10px"><button id="bomaj" type="button" class="g">Actualiser</button><button id="borel" type="button" class="g">Relancer les envois vers Google</button><span id="bomsg" style="color:var(--muted);font-size:13px"></span></div>
+    <h3 style="font-size:15px;margin:20px 0 8px">Cartes pas encore arrivées dans le tableur Google</h3>
+    <div class="w"><table><thead><tr><th>Date</th><th>Pseudo</th><th>Carte</th><th>Statut</th><th>Essais</th><th>Détail</th></tr></thead><tbody id="boenv"></tbody></table></div>
+    <h3 style="font-size:15px;margin:20px 0 8px">Derniers boosters ouverts</h3>
+    <div class="w"><table><thead><tr><th>Date</th><th>Pseudo</th><th>Booster</th><th>Cartes</th><th>Points</th></tr></thead><tbody id="botab"></tbody></table></div>
     </section>
     <section data-sec="collections" hidden>
 <h1 class="st">Collections des viewers (ajouter ou retirer des cartes)</h1>
@@ -171,6 +190,7 @@ $('adtir').onclick = function(){ var m = $('admsg'); appel('a-tirage', {login: $
           b('retenue', 'Retenir') + b('ouverte', 'Rouvrir') + b('refusee', 'Refuser') + b('masquee', 'Masquer') + '<button type="button" class="g s" data-pn="' + p.n + '" data-del="1">Supprimer</button></td></tr>';
       }).join('') || '<tr><td colspan="7">Aucune proposition pour le moment.</td></tr>';
       rendreDefis(r[5]); qCharger();
+      try{ var sx = sessionStorage.getItem('leclubi-admin-section'); if(window.adminOuvre && window.adminOuvre[sx]) window.adminOuvre[sx](); }catch(e){}
       $('fiches').innerHTML = (r[6] || []).map(function(f){ return '<tr><td>' + esc(f.pseudo) + '</td><td class="wrapc">' + esc(f.jeu) + '</td><td class="wrapc">' + esc(f.devise) + '</td><td><button type="button" class="g s" data-fl="' + esc(f.login) + '">Effacer</button></td></tr>'; }).join('') || '<tr><td colspan="4">Aucune fiche remplie pour le moment.</td></tr>';
       var j = r[4];
       $('jetat').innerHTML = '<b>' + j.cartes + '</b> carte(s) et <b>' + j.usages + '</b> utilisation(s) copiées sur le serveur.' + (j.dernieres.length ? '<br>Dernières cartes reçues : ' + j.dernieres.map(function(c){ return esc(c.pseudo) + ' (' + esc(c.carte) + ')'; }).join(', ') : '');
@@ -468,7 +488,7 @@ $('adtir').onclick = function(){ var m = $('admsg'); appel('a-tirage', {login: $
     m.textContent = ' Envoi…';
     appel('q-ajouter', {fmt: f, jeu: jeu, jour: $('qdate').value, data: data}).then(function(r){
       if(r.ok){ m.textContent = ' ✓ Ajouté'; qCharger(); }
-      else m.textContent = ' ' + ({jeu_absent_de_la_liste: "Ce jeu n'est pas dans la liste des jeux (étape 1).", emojis: 'Mets au moins 2 emojis.', mots: 'Mets au moins 3 mots-clés.', resume: 'Entoure au moins un mot avec [[ ]].', images: 'Images invalides.', trop_gros: 'Image trop lourde.'}[r.erreur] || 'Impossible (' + (r.erreur || 'erreur') + ').');
+      else m.textContent = ' ' + ({jeu_absent_de_la_liste: "Ce jeu n'est pas dans la liste des jeux (étape 1).", emojis: 'Mets au moins 2 emojis.', mots: 'Mets au moins 3 mots-clés.', resume: 'Entoure au moins un mot avec [[ ]].', images: 'Images invalides.', trop_gros: 'Image trop lourde.', mauvais_jour: 'Cette date ne tombe pas le jour de ce format (PixelPelé = lundi, Anagramme = mardi, Emoji = mercredi, Pendu = jeudi, Mots-clés = vendredi, Indices = samedi, Résumé = dimanche).', date_prise: 'Un autre jeu de ce format a déjà cette date : retire-la d\'abord dans « Planning des semaines ».', date: 'Date invalide.'}[r.erreur] || 'Impossible (' + (r.erreur || 'erreur') + ').');
     });
   };
   $('qtab').onclick = function(e){
@@ -476,6 +496,7 @@ $('adtir').onclick = function(){ var m = $('admsg'); appel('a-tirage', {login: $
     if(v) qApercu(+v);
     if(d && confirm('Supprimer ce jeu à deviner ?')) appel('q-supprimer', {n: +d}).then(function(){ qCharger(); $('qview').hidden = true; });
   };
+  window.lcAdminQ = qCharger;
   qFmtUi();
   formVide();
   $('cle').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('ok').click(); });
@@ -592,8 +613,179 @@ $('adtir').onclick = function(){ var m = $('admsg'); appel('a-tirage', {login: $
 })();
 </script>
 <script>
+// ----- Jeu du jour : planning des semaines (dates sans doublon) + suivi des boosters du site -----
 (function(){
-  var groupe = {etat:'cb',joueurs:'cb',paiements:'cb','jdj-rapide':'jdj','jdj-liste':'jdj','jdj-ajout':'jdj','jdj-prets':'jdj',defis:'def',donner:'def',props:'vw',fiches:'vw',arcade:'vw',journal:'vw',collections:'vw'};
+  var API = String((window.JEU_CONFIG || {}).API_URL || '').replace(/\/$/, '');
+  var $ = function(i){ return document.getElementById(i); };
+  function esc(t){ var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+  function cle(){ try{ return $('cle').value || sessionStorage.getItem('leclubi-admin') || ''; }catch(e){ return $('cle').value; } }
+  function appel(chemin, corps){
+    return fetch(API + '/admin/' + chemin, {method: corps ? 'POST' : 'GET', headers: {Authorization: 'Bearer ' + cle(), 'Content-Type': 'application/json'}, body: corps ? JSON.stringify(corps) : undefined})
+      .then(function(r){ if(r.status === 401) throw new Error('Clé admin incorrecte.'); return r.json(); });
+  }
+  // Les nouvelles semaines : 16 jeux par format (Anagramme, Emoji, Pendu, Mots-clés, Indices, Résumé) et 4 PixelPelé (images dans images-pixelpele).
+  // Aucun de ces jeux n'a déjà servi, et aucun n'apparaît deux fois.
+  var QSEM = {"puzzles":[{"fmt":"anagramme","jeu":"Crash Bandicoot","data":{}},{"fmt":"emoji","jeu":"Among Us","data":{"emojis":["🚀","👨‍🚀","🔧","🤫","🔪"]}},{"fmt":"pendu","jeu":"Limbo","data":{"indice":"Un garçon, une forêt en noir et blanc, une araignée géante."}},{"fmt":"motscles","jeu":"Tetris","data":{"mots":["Puzzle","Lignes","Blocs","Russie","Tétrominos"]}},{"fmt":"indices","jeu":"Dead Space 2","data":{}},{"fmt":"resume","jeu":"Silent Hill 4: The Room","data":{"texte":"Un homme est [[enfermé]] chez lui depuis plusieurs jours : la [[porte]] est couverte de chaînes, posées de l'intérieur. Un [[trou]] apparaît dans sa salle de bain et mène vers d'autres [[mondes]], où un [[tueur]] poursuit un rituel. Son seul refuge finit lui aussi par être [[hanté]]."}},{"fmt":"anagramme","jeu":"Death Stranding","data":{}},{"fmt":"emoji","jeu":"Subnautica","data":{"emojis":["🚀","💥","🌊","🤿","🦑"]}},{"fmt":"pendu","jeu":"Control","data":{"indice":"Une nouvelle directrice, un immeuble impossible, une arme qui change de forme."}},{"fmt":"motscles","jeu":"Resident Evil 2","data":{"mots":["Zombies","Commissariat","Raccoon City","Leon et Claire","1998"]}},{"fmt":"indices","jeu":"Hotline Miami","data":{}},{"fmt":"resume","jeu":"It Takes Two","data":{"texte":"Un [[couple]] au bord de la séparation se retrouve transformé en petites [[poupées]]. Guidés par un [[livre]] très bavard, les deux doivent [[coopérer]] à chaque instant pour traverser leur propre [[maison]] et retrouver leur [[fille]]. Impossible d'y jouer [[seul]]."}},{"fmt":"anagramme","jeu":"Bomberman","data":{}},{"fmt":"emoji","jeu":"Plants vs. Zombies","data":{"emojis":["🏡","🌻","🌱","🧠","🧟"]}},{"fmt":"pendu","jeu":"Journey","data":{"indice":"Une silhouette en robe rouge marche vers une montagne lumineuse."}},{"fmt":"motscles","jeu":"Fortnite","data":{"mots":["Bus","Construction","Tempête","Danses","Battle royale"]}},{"fmt":"indices","jeu":"Alan Wake 2","data":{}},{"fmt":"resume","jeu":"What Remains of Edith Finch","data":{"texte":"Une [[jeune femme]] revient dans la grande [[maison]] de son enfance, restée vide. Chaque [[chambre]] est restée telle quelle, et chacune raconte les derniers [[instants]] d'un membre de sa [[famille]]. De récit en récit, elle cherche à comprendre pourquoi elle est la [[dernière]]."}},{"fmt":"anagramme","jeu":"Ghost of Tsushima","data":{}},{"fmt":"emoji","jeu":"Stray","data":{"emojis":["🌃","🤖","🎒","🧶","🐈"]}},{"fmt":"pendu","jeu":"Returnal","data":{"indice":"Chaque mort te ramène au crash de ton vaisseau."}},{"fmt":"motscles","jeu":"Dark Souls III","data":{"mots":["Feu","Cendres","Estus","Lothric","Seigneurs des Cendres"]}},{"fmt":"indices","jeu":"Slay the Spire","data":{}},{"fmt":"resume","jeu":"Iron Lung","data":{"texte":"Un [[condamné]] est enfermé dans un minuscule [[sous-marin]] soudé de l'extérieur. Il doit [[photographier]] le fond d'un [[océan]] de sang sur une lune lointaine, sans jamais voir dehors : seulement des [[coordonnées]], un sonar, et des clichés de plus en plus [[inquiétants]]."}},{"fmt":"anagramme","jeu":"Tomb Raider","data":{}},{"fmt":"emoji","jeu":"Portal 2","data":{"emojis":["🧪","🔵","🟠","🤖","🥔"]}},{"fmt":"pendu","jeu":"Half-Life","data":{"indice":"Un physicien en combinaison orange et une expérience qui tourne mal."}},{"fmt":"motscles","jeu":"Batman: Arkham Asylum","data":{"mots":["Gadgets","Chauve-souris","Île","Asile","Joker"]}},{"fmt":"indices","jeu":"Nioh 2","data":{}},{"fmt":"resume","jeu":"Life is Strange","data":{"texte":"Une [[lycéenne]] passionnée de [[photo]] découvre qu'elle peut [[remonter]] le temps de quelques instants. Elle retrouve une [[amie]] d'enfance, enquête sur une [[disparition]] et apprend que chaque [[choix]] corrigé a un prix, pendant qu'une [[tempête]] approche de sa petite ville."}},{"fmt":"anagramme","jeu":"Luigi's Mansion","data":{}},{"fmt":"emoji","jeu":"Vampire Survivors","data":{"emojis":["⏱️","🧄","⚰️","🦇","🧛"]}},{"fmt":"pendu","jeu":"Inside","data":{"indice":"Un enfant en pull rouge s’infiltre dans une usine très surveillée."}},{"fmt":"motscles","jeu":"Bully","data":{"mots":["École","Pensionnat","Lance-pierre","Bullworth","Jimmy"]}},{"fmt":"indices","jeu":"Dino Crisis","data":{}},{"fmt":"resume","jeu":"Ico","data":{"texte":"Un garçon né avec des [[cornes]] est enfermé dans une immense [[forteresse]]. Il y rencontre une [[jeune fille]] prisonnière, qu'il doit tenir par la [[main]] pour la guider vers la sortie, pendant que des [[ombres]] tentent de la reprendre. Presque aucun [[mot]] n'est échangé."}},{"fmt":"anagramme","jeu":"Borderlands 2","data":{}},{"fmt":"emoji","jeu":"Rocket League","data":{"emojis":["🏟️","🚗","⚽","🚀","🥅"]}},{"fmt":"pendu","jeu":"Persona 5","data":{"indice":"Lycéens le jour, voleurs de cœurs la nuit."}},{"fmt":"motscles","jeu":"Black Myth: Wukong","data":{"mots":["Bâton","Singe","Chine","Transformations","Voyage en Occident"]}},{"fmt":"indices","jeu":"Titanfall 2","data":{}},{"fmt":"resume","jeu":"Still Wakes the Deep","data":{"texte":"En pleine tempête, des [[ouvriers]] sont coincés sur une [[plateforme]] au large. Le [[forage]] a réveillé quelque chose, et la structure se disloque de l'intérieur. Un simple [[électricien]], sans arme, tente de rejoindre sa [[famille]] en se cachant de ses anciens [[collègues]]."}},{"fmt":"anagramme","jeu":"Earthbound","data":{}},{"fmt":"emoji","jeu":"Cult of the Lamb","data":{"emojis":["🐑","👑","🙏","⛪","🔪"]}},{"fmt":"pendu","jeu":"Scorn","data":{"indice":"Un monde de chair et d’os, sans un seul mot."}},{"fmt":"motscles","jeu":"Doom","data":{"mots":["Démons","Mars","Fusil à pompe","id Software","1993"]}},{"fmt":"indices","jeu":"Outlast 2","data":{}},{"fmt":"resume","jeu":"Spiritfarer","data":{"texte":"Une [[passeuse]] accueille des [[âmes]] à bord de son [[bateau]]. Elle leur construit une cabine, cuisine leurs [[plats]] préférés, écoute leurs histoires, puis les accompagne jusqu'à la dernière [[porte]]. Un jeu de gestion tout doux, qui parle surtout de dire [[au revoir]]."}},{"fmt":"anagramme","jeu":"Monster Hunter: World","data":{}},{"fmt":"emoji","jeu":"Pac-Man","data":{"emojis":["🕹️","🟡","🍒","💊","👻"]}},{"fmt":"pendu","jeu":"Max Payne","data":{"indice":"Un flic new-yorkais, une nuit de neige, et le temps qui ralentit."}},{"fmt":"motscles","jeu":"League of Legends","data":{"mots":["Champions","Sbires","Tourelles","Nexus","Faille de l'invocateur"]}},{"fmt":"indices","jeu":"Katana Zero","data":{}},{"fmt":"resume","jeu":"Clock Tower","data":{"texte":"Une [[orpheline]] et ses amies sont accueillies dans un grand [[manoir]] isolé. Très vite, les autres disparaissent, et un [[poursuivant]] armé d'énormes [[ciseaux]] la traque de pièce en pièce. Elle ne peut pas se battre : seulement [[courir]], se [[cacher]] et chercher une sortie."}},{"fmt":"anagramme","jeu":"Shenmue","data":{}},{"fmt":"emoji","jeu":"Dredge","data":{"emojis":["⛵","🎣","🌫️","🐙","👁️"]}},{"fmt":"pendu","jeu":"Tunic","data":{"indice":"Un petit renard et un manuel écrit dans une langue inconnue."}},{"fmt":"motscles","jeu":"Clair Obscur: Expedition 33","data":{"mots":["Tour par tour","Belle Époque","Peintresse","Gommage","Lumière"]}},{"fmt":"indices","jeu":"Stellar Blade","data":{}},{"fmt":"resume","jeu":"Detroit: Become Human","data":{"texte":"Dans un futur proche, des [[androïdes]] servent les humains comme domestiques ou [[policiers]]. On suit trois d'entre eux : une [[gouvernante]] en fuite, un [[enquêteur]] et un futur chef de [[révolte]]. Chaque [[décision]] ouvre ou ferme des branches entières du récit."}},{"fmt":"anagramme","jeu":"Grand Theft Auto V","data":{}},{"fmt":"emoji","jeu":"Super Mario Odyssey","data":{"emojis":["🌍","🌙","🎩","🦖","🍄"]}},{"fmt":"pendu","jeu":"NieR: Automata","data":{"indice":"Des androïdes aux yeux bandés se battent pour une humanité absente."}},{"fmt":"motscles","jeu":"L.A. Noire","data":{"mots":["Années 40","Enquêtes","Interrogatoires","Los Angeles","Cole Phelps"]}},{"fmt":"indices","jeu":"Return of the Obra Dinn","data":{}},{"fmt":"resume","jeu":"Mouthwashing","data":{"texte":"Après un [[accident]], l'équipage d'un [[cargo]] spatial se retrouve coincé, loin de tout. Les [[vivres]] baissent, le [[capitaine]] ne peut plus parler, et la [[cargaison]] se révèle bien décevante. Le récit, raconté dans le désordre, dévoile peu à peu le vrai [[responsable]]."}},{"fmt":"anagramme","jeu":"Banjo-Kazooie","data":{}},{"fmt":"emoji","jeu":"Dave the Diver","data":{"emojis":["🌊","🤿","🐟","🔪","🍣"]}},{"fmt":"pendu","jeu":"Sifu","data":{"indice":"Chaque défaite te fait vieillir de quelques années."}},{"fmt":"motscles","jeu":"Metal Gear Rising: Revengeance","data":{"mots":["Katana","Cyborg","Découpe","Nanomachines","Raiden"]}},{"fmt":"indices","jeu":"The Evil Within 2","data":{}},{"fmt":"resume","jeu":"Gris","data":{"texte":"Une jeune femme qui a perdu sa [[voix]] traverse un monde [[délavé]]. À mesure qu'elle avance, les [[couleurs]] reviennent une à une et sa [[robe]] gagne de nouvelles capacités. Aucun [[ennemi]] à combattre, aucune mort : seulement un [[chagrin]] à apprivoiser."}},{"fmt":"anagramme","jeu":"Overwatch","data":{}},{"fmt":"emoji","jeu":"Firewatch","data":{"emojis":["🌲","🔥","🗼","📻","🥾"]}},{"fmt":"pendu","jeu":"Metroid Prime","data":{"indice":"Une chasseuse de primes en armure explore seule une planète, en vue subjective."}},{"fmt":"motscles","jeu":"The Secret of Monkey Island","data":{"mots":["Pirates","Grog","Duels d'insultes","Guybrush","1990"]}},{"fmt":"indices","jeu":"Parasite Eve","data":{}},{"fmt":"resume","jeu":"Alone in the Dark","data":{"texte":"Dans une vieille [[demeure]] de Louisiane, le propriétaire s'est donné la [[mort]]. Un [[détective]] privé, ou la nièce du défunt, vient fouiller le [[grenier]] et se retrouve piégé avec des [[créatures]]. Ce classique a posé les bases de tout un [[genre]], bien avant les zombies."}},{"fmt":"anagramme","jeu":"Spyro the Dragon","data":{}},{"fmt":"emoji","jeu":"Katamari Damacy","data":{"emojis":["👑","⚽","📎","🐄","🌟"]}},{"fmt":"pendu","jeu":"Darkest Dungeon","data":{"indice":"Ici, le stress tue autant que les monstres."}},{"fmt":"motscles","jeu":"Sleeping Dogs","data":{"mots":["Infiltré","Triades","Arts martiaux","Hong Kong","Wei Shen"]}},{"fmt":"indices","jeu":"Hyper Light Drifter","data":{}},{"fmt":"resume","jeu":"Red Dead Redemption","data":{"texte":"Un ancien [[hors-la-loi]] rangé voit sa [[famille]] retenue par des agents du gouvernement. Pour la retrouver, il doit traquer un à un ses anciens [[compagnons]], de la [[frontière]] jusqu'au pays voisin. Une histoire de [[!rédemption]] à cheval, à la fin d'une [[époque]]."}},{"fmt":"anagramme","jeu":"Street Fighter II","data":{}},{"fmt":"emoji","jeu":"Angry Birds","data":{"emojis":["📱","🎯","🐷","😠","🐦"]}},{"fmt":"pendu","jeu":"The Last Guardian","data":{"indice":"Un garçon et une immense créature mi-oiseau, mi-chat."}},{"fmt":"motscles","jeu":"Halo: Combat Evolved","data":{"mots":["Anneau","Covenants","Cortana","Master Chief","2001"]}},{"fmt":"indices","jeu":"Little Nightmares II","data":{}},{"fmt":"resume","jeu":"Hellblade: Senua's Sacrifice","data":{"texte":"Une [[guerrière]] celte part vers le royaume des [[morts]] pour sauver l'[[âme]] de celui qu'elle aimait. Des [[voix]] la suivent partout, la conseillent ou la rabaissent, et une [[noirceur]] gagne son bras à chaque échec. Le joueur ne sait jamais ce qui est [[réel]]."}},{"fmt":"anagramme","jeu":"Animal Crossing: New Horizons","data":{}},{"fmt":"emoji","jeu":"PowerWash Simulator","data":{"emojis":["💦","🔫","🧽","🚐","✨"]}},{"fmt":"pendu","jeu":"Baldur's Gate 3","data":{"indice":"Un parasite dans le crâne, et des dés pour décider de ton sort."}},{"fmt":"motscles","jeu":"Days Gone","data":{"mots":["Moto","Hordes","Oregon","Mutants","Deacon"]}},{"fmt":"indices","jeu":"Armored Core VI: Fires of Rubicon","data":{}},{"fmt":"resume","jeu":"To the Moon","data":{"texte":"Deux [[docteurs]] proposent un service étrange : réécrire les [[souvenirs]] d'un mourant pour exaucer son dernier [[vœu]]. Ils remontent la vie d'un vieil homme, de la fin vers l'[[enfance]], pour comprendre pourquoi il veut tant partir là-haut. Préparez les [[mouchoirs]]."}}],"pixel":[["phantom-blade-zero","Phantom Blade Zero","Phantom Blade Zero ; Action-RPG ; 2026 ; PC/PS5 ; S-GAME ; 3D 3e personne"],["silent-hill-3","Silent Hill 3","Silent Hill 3 ; Horreur ; 2003 ; PS2/PC ; Konami ; 3D 3e personne"],["control-resonant","Control Resonant","Control Resonant ; Action-RPG ; 2026 ; PC/PS5/Xbox Series ; Remedy Entertainment ; 3D 3e personne"],["valor-mortis","Valor Mortis","Valor Mortis ; Action/Souls-like ; 2026 ; PC/PS5/Xbox Series ; One More Level ; 3D 1re personne"]]};
+  var FMT = ['pixel', 'anagramme', 'emoji', 'pendu', 'motscles', 'indices', 'resume'];
+  var QN = {pixel: 'PixelPelé', anagramme: 'Anagramme', emoji: 'Emoji', pendu: 'Pendu', motscles: 'Mots-clés', indices: 'Indices', resume: 'Résumé caviardé'};
+  var JFMT = {1: 'pixel', 2: 'anagramme', 3: 'emoji', 4: 'pendu', 5: 'motscles', 6: 'indices', 0: 'resume'};
+  var nk = function(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  function plus(j, n){ return new Date(Date.parse(j + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+  function fmtDe(j){ return JFMT[new Date(j + 'T12:00:00Z').getUTCDay()]; }
+  function dateFr(j, court){ return new Date(j + 'T12:00:00Z').toLocaleDateString('fr-FR', court ? {day: '2-digit', month: '2-digit', timeZone: 'UTC'} : {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'}); }
+  // dernier jour à programmer : le dimanche qui termine la N-ième semaine complète après aujourd'hui
+  function finPeriode(auj, nbSem){ var dow = new Date(auj + 'T12:00:00Z').getUTCDay(), versDim = (7 - dow) % 7; return plus(auj, versDim + 7 * nbSem); }
+
+  /* Calcule les dates à donner. Ne modifie rien : renvoie la liste des actions.
+     P = réponse de q-planning ; liste = réponse de q-liste ; pack = QSEM ; nbSem = nombre de semaines complètes. */
+  function plCalculer(P, liste, pack, nbSem){
+    var auj = P.aujourdhui, fin = finPeriode(auj, nbSem), vus = {}, vusN = {}, actions = [], manques = {}, ecartes = [], gardes = 0;
+    (P.joues || []).forEach(function(h){ if(h.jour <= auj){ if(h.jeu) vus[nk(h.jeu)] = vus[nk(h.jeu)] || h.jour; vusN[h.n] = 1; } });
+    var aj = (P.jours || []).filter(function(j){ return j.jour === auj; })[0];
+    if(aj && aj.n){ vus[nk(aj.jeu)] = vus[nk(aj.jeu)] || auj; vusN[aj.n] = 1; if(aj.auto) actions.push({t: 'dater', n: aj.n, jour: auj, fmt: aj.fmt, jeu: aj.jeu, fixe: 1}); }
+    var dates = {}, reserves = {}, existants = {};
+    liste.forEach(function(p){ existants[nk(p.jeu)] = 1; if(p.jour && p.jour > auj){ dates[p.fmt + '|' + p.jour] = p; reserves[nk(p.jeu)] = p.jour; } });
+    var files = {};
+    FMT.forEach(function(f){
+      files[f] = liste.filter(function(p){ return p.fmt === f && !p.jour && !vusN[p.n]; }).sort(function(a, b){ return a.n - b.n; }).map(function(p){ return {n: p.n, jeu: p.jeu}; });
+    });
+    ((pack && pack.puzzles) || []).forEach(function(p){ if(!existants[nk(p.jeu)]) files[p.fmt].push({neuf: 1, jeu: p.jeu, data: p.data}); });
+    ((pack && pack.pixel) || []).forEach(function(x){ if(!existants[nk(x[1])]) files.pixel.push({neuf: 1, jeu: x[1], img: x[0], ligne: x[2]}); });
+    for(var d = plus(auj, 1); d <= fin; d = plus(d, 1)){
+      var f = fmtDe(d), deja = dates[f + '|' + d];
+      if(deja){ var kd = nk(deja.jeu); if(!vus[kd]) vus[kd] = d; gardes++; continue; }
+      var pris = null;
+      while(files[f].length){
+        var c = files[f].shift(), k = nk(c.jeu);
+        if(vus[k] || reserves[k]){ ecartes.push({fmt: f, jeu: c.jeu, raison: vus[k] ? (vus[k] > auj ? 'déjà prévu le ' : 'déjà passé le ') + dateFr(vus[k], 1) : 'déjà prévu le ' + dateFr(reserves[k], 1)}); continue; }
+        pris = c; break;
+      }
+      if(!pris){ manques[f] = manques[f] || d; continue; }
+      vus[nk(pris.jeu)] = d;
+      actions.push(pris.neuf ? {t: 'ajouter', fmt: f, jeu: pris.jeu, jour: d, data: pris.data, img: pris.img, ligne: pris.ligne} : {t: 'dater', n: pris.n, jour: d, fmt: f, jeu: pris.jeu});
+    }
+    return {debut: plus(auj, 1), fin: fin, actions: actions, manques: manques, ecartes: ecartes, gardes: gardes};
+  }
+  window.lcPlCalculer = plCalculer;      // (sert aux vérifications)
+
+  var PL = null, LISTE = [], occupe = false;
+  function plMsg(t, cls){ var m = $('plmsg'); m.textContent = t || ''; m.className = cls || ''; }
+  function plCharger(){
+    plMsg('Chargement…');
+    return Promise.all([appel('q-planning', {jours: 238}), appel('q-liste')]).then(function(r){
+      if(!r[0] || !r[0].jours){ PL = null; plMsg('Le serveur ne connaît pas encore le planning : mets d\'abord à jour serveur/worker.js sur GitHub, attends une minute et recharge cette page.', 'bad'); $('pltab').innerHTML = ''; return; }
+      PL = r[0]; LISTE = r[1] || []; plMsg(''); plDessiner();
+    }).catch(function(e){ plMsg(e.message === 'Failed to fetch' ? 'Impossible de joindre le serveur.' : e.message, 'bad'); });
+  }
+  function plDessiner(){
+    if(!PL) return;
+    var auj = PL.aujourdhui, histo = {}, lignes = [], souci = null, dernierDate = auj;
+    (PL.joues || []).forEach(function(h){ if(h.jeu && h.jour < auj){ var k = nk(h.jeu); if(!histo[k]) histo[k] = {jour: h.jour, fmt: h.fmt}; } });
+    PL.jours.forEach(function(j){ if(!j.auto && j.n && j.jour > dernierDate) dernierDate = j.jour; });
+    var limite = plus(dernierDate, 21) > plus(auj, 56) ? plus(dernierDate, 21) : plus(auj, 56);
+    PL.jours.forEach(function(j){
+      if(j.jour > limite) return;
+      var dow = new Date(j.jour + 'T12:00:00Z').getUTCDay();
+      if(dow === 1 || j.jour === auj) lignes.push('<tr><td colspan="6" style="background:rgba(199,154,75,.10);color:var(--accent);font-weight:600">' + (j.jour === auj && dow !== 1 ? 'Cette semaine' : 'Semaine du ' + dateFr(j.jour)) + '</td></tr>');
+      var k = nk(j.jeu), h = j.n ? histo[k] : null, etat, pb = false;
+      if(!j.n){ etat = '<span class="bad">Pas de jeu prévu</span>'; pb = true; }
+      else if(h){ etat = '<span class="bad">⚠ déjà ' + (h.jour < auj ? 'passé' : 'prévu') + ' le ' + dateFr(h.jour, 1) + ' (' + (QN[h.fmt] || h.fmt) + ')</span>'; pb = true; }
+      else etat = '<span class="ok">✓ jamais joué</span>';
+      if(j.n && !h) histo[k] = {jour: j.jour, fmt: j.fmt};
+      if(j.jour > auj && (pb || j.auto) && !souci) souci = j;
+      lignes.push('<tr' + (j.jour === auj ? ' style="outline:1px solid var(--accent);outline-offset:-1px"' : '') + '><td>' + esc(dateFr(j.jour)) + (j.jour === auj ? ' <b>(aujourd\'hui)</b>' : '') + '</td><td>' + QN[j.fmt] + '</td><td class="wrapc"><b>' + esc(j.jeu || '—') + '</b></td><td>' + (!j.n ? '—' : j.auto ? 'automatique' : '<span class="ok">programmé</span>') + '</td><td>' + etat + '</td><td>' +
+        (!j.auto && j.n && j.jour > auj ? '<button type="button" class="g s" data-pld="' + j.n + '">Retirer la date</button>' : '') + '</td></tr>');
+    });
+    $('pltab').innerHTML = lignes.join('');
+    var r = $('plres'); r.hidden = false;
+    r.innerHTML = souci
+      ? (souci.jour > plus(auj, 1) ? '<b class="ok">Programmé sans doublon jusqu\'au ' + esc(dateFr(plus(souci.jour, -1))) + '.</b><br>' : '') + 'Premier jour à régler : <b>' + esc(dateFr(souci.jour)) + '</b> (' + QN[souci.fmt] + ') : ' + (!souci.n ? 'aucun jeu prévu.' : souci.auto ? 'pas de date : le site prendra le jeu suivant de sa rotation (' + esc(souci.jeu) + ').' : 'un jeu déjà passé est programmé.')
+      : '<b class="ok">Tout est programmé sans doublon sur la période affichée.</b>';
+  }
+  // fabrique les images d'un PixelPelé à partir du fichier du dossier images-pixelpele (mêmes réglages que le formulaire d'ajout)
+  function pixelData(slug){
+    return new Promise(function(ok, ko){ var im = new Image(); im.onload = function(){ ok(im); }; im.onerror = function(){ ko(new Error('image')); }; im.src = 'images-pixelpele/' + slug + '.jpg'; }).then(function(im){
+      function cv(w, h){ var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+      var k = Math.min(1, 560 / im.width, 420 / im.height), f = cv(im.width * k, im.height * k); f.getContext('2d').drawImage(im, 0, 0, f.width, f.height);
+      return {final: f.toDataURL('image/jpeg', .85), stages: [8, 14, 26, 50, 90].map(function(w){ var c = cv(w, w * im.height / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/png'); })};
+    });
+  }
+  // ajoute à la liste des jeux les lignes qui manquent (sans toucher aux autres)
+  function completerListe(lignes){
+    if(!lignes.length) return Promise.resolve(0);
+    return appel('q-jeux').then(function(j){
+      if(!Array.isArray(j) || j.length < 50) throw new Error('liste');      // liste illisible ou presque vide : on ne touche à rien
+      var l = (j || []).map(function(x){ return {nom: x.nom, genre: x.genre, annee: x.annee || 0, plateforme: x.plateforme, studio: x.studio, vue: x.vue || ''}; }), vus = {}, ajout = 0;
+      l.forEach(function(x){ vus[nk(x.nom)] = 1; });
+      lignes.forEach(function(t){ var p = t.split(';').map(function(z){ return z.trim(); }); if(!vus[nk(p[0])]){ vus[nk(p[0])] = 1; l.push({nom: p[0], genre: p[1] || '', annee: p[2] || 0, plateforme: p[3] || '', studio: p[4] || '', vue: p[5] || ''}); ajout++; } });
+      if(!ajout) return 0;
+      if(!l.length || l.length < (j || []).length) throw new Error('liste');
+      return appel('q-jeux-set', {jeux: l}).then(function(r){ if(!r || !r.ok) throw new Error('liste'); return ajout; });
+    });
+  }
+  function plProgrammer(){
+    if(occupe || !PL) return;
+    var nb = parseInt($('plsem').value, 10) || 12;
+    occupe = true; $('plgo').disabled = true; plMsg('Calcul…');
+    Promise.all([appel('q-planning', {jours: 238}), appel('q-liste')]).then(function(r){
+      PL = r[0]; LISTE = r[1] || [];
+      var plan = plCalculer(PL, LISTE, QSEM, nb), aFaire = plan.actions, neufs = aFaire.filter(function(a){ return a.t === 'ajouter'; }).length, anciens = aFaire.filter(function(a){ return a.t === 'dater' && !a.fixe; }).length;
+      if(!aFaire.filter(function(a){ return !a.fixe; }).length){ plResume(plan, 0, 0, [], 'Rien à programmer : ' + (plan.gardes ? 'ces semaines ont déjà une date pour chaque jour possible.' : 'aucun jeu neuf disponible.')); return; }
+      if(!confirm('Programmer du ' + dateFr(plan.debut) + ' au ' + dateFr(plan.fin) + ' ?\n\n' + (anciens + neufs) + ' jour(s) vont recevoir une date : ' + anciens + ' avec tes jeux pas encore joués, ' + neufs + ' avec les nouveaux jeux.\nLes jours qui ont déjà une date ne changent pas.')){ plMsg(''); return; }
+      var lignes = aFaire.filter(function(a){ return a.t === 'ajouter' && a.ligne; }).map(function(a){ return a.ligne; }), ok = 0, ko = [], i = 0;
+      return completerListe(lignes).then(function(){
+        return aFaire.reduce(function(pr, a){ return pr.then(function(){
+          i++; plMsg('Enregistrement ' + i + ' / ' + aFaire.length + ' : ' + QN[a.fmt] + ' · ' + a.jeu + '…');
+          var envoi = a.t === 'dater' ? appel('q-dater', {n: a.n, jour: a.jour})
+            : (a.img ? pixelData(a.img).then(function(d){ return appel('q-ajouter', {fmt: 'pixel', jeu: a.jeu, jour: a.jour, data: d}); }) : appel('q-ajouter', {fmt: a.fmt, jeu: a.jeu, jour: a.jour, data: a.data || {}}));
+          return envoi.then(function(x){ if(x && x.ok){ if(!a.fixe) ok++; } else ko.push({a: a, e: (x && x.erreur) || 'erreur'}); }).catch(function(e){ ko.push({a: a, e: e && e.message === 'image' ? 'image introuvable dans images-pixelpele' : 'connexion'}); });
+        }); }, Promise.resolve());
+      }).then(function(){ return plCharger().then(function(){ plResume(plan, ok, neufs, ko); if(window.lcAdminQ) window.lcAdminQ(); }); });
+    }).catch(function(e){ plMsg(e.message === 'liste' ? 'Impossible de compléter la liste des jeux : rien n\'a été programmé.' : (e.message || 'Erreur.'), 'bad'); })
+      .then(function(){ occupe = false; $('plgo').disabled = false; });
+  }
+  var ERRQ = {jeu_absent_de_la_liste: 'jeu absent de la liste des jeux', date_prise: 'un autre jeu a déjà cette date', mauvais_jour: 'la date ne tombe pas le bon jour', images: 'images refusées', trop_gros: 'image trop lourde', inconnu: 'jeu introuvable'};
+  function plResume(plan, ok, neufs, ko, rien){
+    var t = [];
+    if(rien) t.push('<b>' + esc(rien) + '</b>');
+    if(ok) t.push('<b class="ok">✓ ' + ok + ' jour(s) programmé(s)</b>, du ' + esc(dateFr(plan.debut)) + ' au ' + esc(dateFr(plan.fin)) + (neufs ? ' (dont ' + neufs + ' nouveaux jeux)' : '') + '.');
+    if(ko.length) t.push('<span class="bad">' + ko.length + ' refusé(s) : ' + ko.map(function(x){ return esc(QN[x.a.fmt] + ' · ' + x.a.jeu + ' (' + (ERRQ[x.e] || x.e) + ')'); }).join(' ; ') + '.</span> Ces jours restent en automatique.');
+    var m = Object.keys(plan.manques);
+    if(m.length) t.push('Plus de jeu neuf pour : ' + m.map(function(f){ return '<b>' + QN[f] + '</b> à partir du ' + esc(dateFr(plan.manques[f])); }).join(' ; ') + '. Ces jours-là restent en automatique (un jeu déjà passé reviendra).' + (plan.manques.pixel ? ' Pour le PixelPelé, il faut de nouvelles images : ajoute-les dans « Ajouter un jeu à deviner » avec une date (un lundi).' : ''));
+    if(plan.ecartes.length) t.push('<details><summary style="cursor:pointer">' + plan.ecartes.length + ' jeu(x) préparé(s) laissé(s) de côté pour éviter un doublon</summary>' + plan.ecartes.map(function(x){ return esc(QN[x.fmt] + ' · ' + x.jeu + ' (' + x.raison + ')'); }).join(' ; ') + '.</details>');
+    if(t.length){ plMsg(''); var r = $('plres'); r.hidden = false; r.innerHTML = t.join('<div style="height:6px"></div>') + '<hr style="border:0;border-top:1px solid var(--line);margin:10px 0">' + r.innerHTML; }
+  }
+  $('plgo').onclick = plProgrammer;
+  $('plmaj').onclick = plCharger;
+  $('pltab').onclick = function(e){
+    var b = e.target.closest('button[data-pld]'); if(!b || occupe) return;
+    if(!confirm('Retirer la date de ce jeu ? Il repassera en automatique (dans la rotation de son format).')) return;
+    appel('q-dater', {n: +b.dataset.pld, jour: ''}).then(function(){ plCharger(); if(window.lcAdminQ) window.lcAdminQ(); }).catch(function(e){ plMsg(e.message, 'bad'); });
+  };
+
+  // ----- Boosters du site -----
+  var LOTS = {s1: 'Saison 1', halloween: 'Halloween', s2: 'Saison 2', arcade: 'Arcade'};
+  function boCharger(relancer){
+    var m = $('bomsg'); m.textContent = 'Chargement…';
+    return appel(relancer ? 'boosters-relancer' : 'boosters', relancer ? {} : undefined).then(function(d){
+      if(!d || !d.reglages){ m.textContent = ''; $('boetat').innerHTML = '<span class="bad">Le serveur ne connaît pas encore les boosters : mets d\'abord à jour serveur/worker.js sur GitHub.</span>'; return; }
+      m.textContent = relancer ? 'Envois relancés.' : '';
+      var e = d.envois;
+      $('boetat').innerHTML = 'Vente : <b class="' + (d.reglages.ouvert ? 'ok">ouverte' : 'bad">fermée') + '</b> · ' + d.reglages.prix.toLocaleString('fr-FR') + ' points le booster de 3 cartes · Tarot : ' + String(d.reglages.tarot).replace('.', ',') + ' % par carte<br>' +
+        '<b>' + d.total + '</b> booster(s) ouvert(s) en tout, pour <b>' + Number(d.points).toLocaleString('fr-FR') + '</b> points dépensés.<br>' +
+        'Envoi des cartes vers ton tableur Google : ' + (e.attente || e.echec ? '<b class="bad">' + e.attente + ' en attente, ' + e.echec + ' en échec</b>' : '<b class="ok">tout est parti</b>') + '.';
+      $('boenv').innerHTML = e.liste.map(function(x){ return '<tr><td>' + new Date(x.ts).toLocaleString('fr-FR') + '</td><td>' + esc(x.pseudo) + '</td><td><b>' + esc(x.carte) + '</b></td><td class="bad">' + (x.statut === 'echec' ? 'échec' : 'en attente') + '</td><td>' + x.essais + '</td><td>' + esc(x.info) + '</td></tr>'; }).join('') || '<tr><td colspan="6">Aucun envoi en attente.</td></tr>';
+      $('botab').innerHTML = d.ouvertures.map(function(o){ return '<tr><td>' + new Date(o.ts).toLocaleString('fr-FR') + '</td><td>' + esc(o.pseudo) + '</td><td>' + esc(LOTS[o.lot] || o.lot) + '</td><td class="wrapc">' + o.cartes.map(esc).join(', ') + '</td><td>' + o.prix + '</td></tr>'; }).join('') || '<tr><td colspan="5">Aucun booster ouvert pour le moment.</td></tr>';
+    }).catch(function(e){ m.textContent = e.message === 'Failed to fetch' ? 'Impossible de joindre le serveur.' : e.message; });
+  }
+  $('bomaj').onclick = function(){ boCharger(false); };
+  $('borel').onclick = function(){ boCharger(true); };
+  window.adminOuvre = {'jdj-planning': plCharger, boosters: function(){ boCharger(false); }};
+})();
+</script>
+<script>
+(function(){
+  var groupe = {etat:'cb',joueurs:'cb',paiements:'cb','jdj-rapide':'jdj','jdj-liste':'jdj','jdj-ajout':'jdj','jdj-prets':'jdj','jdj-planning':'jdj',boosters:'vw',defis:'def',donner:'def',props:'vw',fiches:'vw',arcade:'vw',journal:'vw',collections:'vw'};
   var K = 'leclubi-admin-section';
   function ferme(){ document.querySelectorAll('.am').forEach(function(m){ m.hidden = true; }); }
   function va(id){
@@ -603,6 +795,7 @@ $('adtir').onclick = function(){ var m = $('admsg'); appel('a-tirage', {login: $
     document.querySelectorAll('.am a').forEach(function(a){ a.classList.toggle('on', a.getAttribute('data-go') === id); });
     try{ sessionStorage.setItem(K, id); }catch(e){}
     ferme(); window.scrollTo(0, 0);
+    try{ if(window.adminOuvre && window.adminOuvre[id] && !document.getElementById('zone').hidden) window.adminOuvre[id](); }catch(e){}
   }
   document.getElementById('anav').addEventListener('click', function(e){
     var a = e.target.closest('[data-go]'); if(a){ e.preventDefault(); va(a.getAttribute('data-go')); return; }

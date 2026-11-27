@@ -54,7 +54,7 @@ function parseCsv(t) {
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   return rows.filter(r => r.some(x => x !== ''));
 }
-const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer']);
+const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer']);
 
 export default {
   async fetch(req, env, ctx) {
@@ -130,6 +130,7 @@ export default {
         const out = new Response(r.body, r); Object.entries(h).forEach(([k, v]) => out.headers.set(k, v)); return out;
       }
       const d = await hub.fetch(new Request('https://hub' + url.pathname + url.search, {method: req.method, headers: {Authorization: req.headers.get('Authorization') || '', 'Content-Type': 'application/json', 'X-Ip': req.headers.get('CF-Connecting-IP') || ''}, body: req.method === 'POST' ? await req.text() : undefined}));
+      if (url.pathname === '/boosters' && req.method === 'POST' && d.ok) ctx.waitUntil(caches.default.delete(new Request(url.origin + '/journal')));   // booster ouvert : le journal (gardé 15 s en cache) est relu tout de suite
       const out = new Response(d.body, d); out.headers.set('Cache-Control', 'no-store'); Object.entries(h).forEach(([k, v]) => out.headers.set(k, v)); if (ecriture) out.headers.set('Access-Control-Allow-Origin', '*'); return out;
     }
     if (url.pathname.startsWith('/admin/')) {
@@ -177,6 +178,9 @@ export class Hub {
     q(`CREATE TABLE IF NOT EXISTS shoot_sessions(joueur TEXT PRIMARY KEY, seed INTEGER, ts INTEGER)`);
     q(`CREATE TABLE IF NOT EXISTS reliques(joueur TEXT, cle TEXT, ts INTEGER, PRIMARY KEY(joueur, cle))`);
     q(`CREATE TABLE IF NOT EXISTS visites(joueur TEXT, jour TEXT, PRIMARY KEY(joueur, jour))`);
+    // boosters du site : chaque ouverture, et la file d'envoi des cartes vers le Google Form « Cartes gagnées »
+    q(`CREATE TABLE IF NOT EXISTS boosters(n INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, joueur TEXT, pseudo TEXT, lot TEXT, cartes TEXT, prix INTEGER)`);
+    q(`CREATE TABLE IF NOT EXISTS bo_envois(n INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, pseudo TEXT, carte TEXT, statut TEXT DEFAULT 'attente', essais INTEGER DEFAULT 0, prochain INTEGER DEFAULT 0, info TEXT DEFAULT '')`);
     this.jCache = null;            // journal sérialisé gardé en mémoire (relu seulement après un ajout)
     this.essaisAuth = new Map();   // ip -> {n, t}  (limite les connexions répétées)
     this.users = new Map();      // id Twitch -> {id, login, nom, ws, game, defi}
@@ -186,8 +190,8 @@ export class Hub {
     this.nbJouees = 0; this.dernierDiffuse = 0; this.tDiffuse = null; this.nbSockets = 0;
     // au redémarrage : s'il reste des paiements non envoyés, on les relance
     state.blockConcurrencyWhile(async () => {
-      const r = this.un(`SELECT COUNT(*) AS c FROM paiements WHERE statut='attente'`);
-      if (r && r.c) await state.storage.setAlarm(Date.now() + 5000);
+      const r = this.un(`SELECT COUNT(*) AS c FROM paiements WHERE statut='attente'`), e = this.un(`SELECT COUNT(*) AS c FROM bo_envois WHERE statut='attente'`);
+      if ((r && r.c) || (e && e.c)) await state.storage.setAlarm(Date.now() + 5000);
     });
   }
 
@@ -217,7 +221,7 @@ export class Hub {
     if (url.pathname.startsWith('/journal/')) return this.journalAjout(req, url);
     if (url.pathname.startsWith('/propositions')) return this.propositions(req, url);
     if (url.pathname.startsWith('/forum/')) return forumRoute(this, req, url);
-    if (url.pathname === '/auth' || url.pathname === '/moi' || url.pathname === '/vitrine' || url.pathname === '/vitrine-badges' || url.pathname === '/reglage-profil' || url.pathname === '/defis' || url.pathname === '/titre' || url.pathname === '/araignee' || url.pathname === '/cache' || url.pathname === '/fiche' || url.pathname === '/quotidien' || url.pathname === '/arcade' || url.pathname === '/arcade/coffre' || url.pathname === '/boutique' || url.pathname === '/classement-quiz' || url.pathname === '/shoot/debut' || url.pathname === '/shoot/fin' || url.pathname === '/reliques' || url.pathname === '/reliques/recuperer' || url.pathname.startsWith('/profil/')) return this.compte(req, url);
+    if (url.pathname === '/auth' || url.pathname === '/moi' || url.pathname === '/vitrine' || url.pathname === '/vitrine-badges' || url.pathname === '/reglage-profil' || url.pathname === '/defis' || url.pathname === '/titre' || url.pathname === '/araignee' || url.pathname === '/cache' || url.pathname === '/fiche' || url.pathname === '/quotidien' || url.pathname === '/arcade' || url.pathname === '/arcade/coffre' || url.pathname === '/boutique' || url.pathname === '/boosters' || url.pathname === '/classement-quiz' || url.pathname === '/shoot/debut' || url.pathname === '/shoot/fin' || url.pathname === '/reliques' || url.pathname === '/reliques/recuperer' || url.pathname.startsWith('/profil/')) return this.compte(req, url);
     return json({erreur: 'inconnu'}, {}, 404);
   }
   etat() {
@@ -294,6 +298,7 @@ export class Hub {
       dernieres: this.sql.exec('SELECT ts,pseudo,carte,src FROM journal_cartes ORDER BY n DESC LIMIT 10').toArray()});
     if (act === 'a-donner') { const jj = this.un('SELECT id FROM joueurs WHERE login=?', String(b.login || '').toLowerCase()); const c = ARCADE.find(x => x[0] === b.carte); if (!jj || !c) return json({erreur: 'inconnu'}, {}, 404); this.run(`INSERT OR IGNORE INTO acartes(joueur,carte,ts,src) VALUES(?,?,?,?)`, jj.id, c[0], Date.now(), 'admin'); return json({ok: true}); }
     if (act === 'a-tirage' && b.login) { const jj = this.un('SELECT id FROM joueurs WHERE login=?', String(b.login).toLowerCase()); if (!jj) return json({erreur: 'inconnu'}, {}, 404); aTirage(this, jj.id, 'test-' + Date.now()); return json({ok: true}); }
+    if (act === 'boosters' || act === 'boosters-relancer') return boAdmin(this, act, b);
     if (act.startsWith('q-')) { const r = await qAdmin(this, act, b); if (r) return r; }
     return json({erreur: 'action inconnue'}, {}, 404);
   }
@@ -437,6 +442,7 @@ export class Hub {
     if (!j) return json({erreur: 'session'}, {}, 401);
     this.visite(j); qCloture(this);
     if (p === '/boutique') return bqRoute(this, j, req);
+    if (p === '/boosters') return boRoute(this, j, req);
     if (p === '/moi') { this.evaluer(j); ptsPaliers(this, j.id); const mj = this.moi(j); mj.solde = await this.solde(mj.login); return json({moi: mj}); }
     if (p === '/defis') { this.evaluer(j); return json(this.defisPour(j)); }
     if (p === '/titre' && req.method === 'POST') {
@@ -654,6 +660,7 @@ export class Hub {
         });
       }
     });
+    if (cartes && b.remplacer) res.boosters = boApresImport(this);
     this.jCache = null;
     return json({ok: true, ...res});
   }
@@ -954,6 +961,7 @@ export class Hub {
   }
   async alarm() {
     await this.traiterPaiements(false);
+    await boTraiter(this, false);
     const vieux = new Date(Date.now() - 8 * 86400000).toLocaleDateString('sv-SE', {timeZone: 'Europe/Paris'});
     this.run('DELETE FROM paires WHERE jour<?', vieux);
     for (const [c, d] of this.defis) if (d.exp < Date.now()) this.defis.delete(c);
@@ -1273,6 +1281,145 @@ async function bqRoute(h, j, req) {
   }
   return json({erreur: 'action'}, {}, 400);
 }
+// ---------- Boosters du site (achetés avec les points de la boutique) ----------
+// Mêmes chances qu'en live (alerte WizeBot) : chaque carte est tirée seule, un doublon est possible, rien n'est garanti.
+// Les cartes des saisons et les Tarots sont écrits dans le journal des cartes (copie du serveur) ET envoyés au Google Form
+// « Cartes gagnées », comme une carte gagnée en live : le site, !roue, !gold, !ligne et !tarot les comptent donc pareil.
+// Les cartes Arcade vont dans la collection Arcade du joueur (un double rapporte des points, comme à la Pioche).
+// Réglages facultatifs (section [vars] de wrangler.toml) : BOOSTER_PRIX = "2000", BOOSTER_TAROT = "1" (en %), BOOSTER_OUVERT = "0" pour fermer la vente.
+const BO_PRIX = 2000, BO_TAILLE = 3, BO_TAROT = 1, BO_NB_TAROT = 8;
+const BO_CHANCES = {commune: 86, peucommune: 12, rare: 1.5, legendaire: 0.35, speciale: 0.15};
+// cartes de chaque saison : [rareté, premier numéro, dernier numéro] (les mêmes lignes que dans l'alerte WizeBot)
+const BO_LOTS = {
+  s1: {nom: 'Saison 1', lignes: [['commune', 1, 6], ['peucommune', 7, 11], ['rare', 12, 14], ['legendaire', 15, 15], ['speciale', 16, 16]]},
+  halloween: {nom: 'Saison Halloween', lignes: [['commune', 1, 6], ['peucommune', 7, 11], ['rare', 12, 14], ['legendaire', 15, 15], ['speciale', 16, 17]]},
+  s2: {nom: 'Saison 2', lignes: [['commune', 1, 12], ['peucommune', 13, 21], ['rare', 22, 27], ['legendaire', 28, 30], ['speciale', 31, 33]]},
+  arcade: {nom: 'Arcade', arcade: true}
+};
+// le Google Form « Cartes gagnées » (le même que l'alerte WizeBot et la page admin)
+const BO_FORM = {url: 'https://docs.google.com/forms/d/e/1FAIpQLScMco9ftQuToN_JH0zcG50iVPx875iQ09XEdYGwf8GieQQZog/formResponse', pseudo: 'entry.1945453290', carte: 'entry.344145677'};
+const BO_RANG = {commune: 0, peucommune: 1, rare: 2, legendaire: 3, speciale: 4, c: 0, u: 1, r: 2, l: 3, tarot: 9};
+const boCfg = h => { const t = parseFloat(h.env.BOOSTER_TAROT); return {prix: Math.max(1, num(h.env.BOOSTER_PRIX, BO_PRIX)), tarot: Number.isFinite(t) && t >= 0 && t <= 100 ? t : BO_TAROT, ouvert: String(h.env.BOOSTER_OUVERT == null ? '1' : h.env.BOOSTER_OUVERT) !== '0'}; };
+const ptsSolde = (h, id) => ptsScore(h, id) + ptsBonus(h, id) - h.un('SELECT COALESCE(SUM(prix),0) AS s FROM bq_achats WHERE joueur=?', id).s;
+const boTarot = () => ({id: 'tarot-' + (1 + Math.floor(rng() * BO_NB_TAROT)), r: 'tarot'});
+// une carte d'une saison : d'abord la chance de Tarot, puis la rareté, puis une carte au hasard dans cette rareté
+function boTirer(lot, tarot) {
+  if (tarot > 0 && rng() * 100 < tarot) return boTarot();
+  const l = BO_LOTS[lot].lignes, total = l.reduce((a, x) => a + BO_CHANCES[x[0]], 0);
+  let x = rng() * total, k = 0;
+  for (let i = 0; i < l.length; i++) { x -= BO_CHANCES[l[i][0]]; if (x < 0) { k = i; break; } }
+  return {id: lot + '-' + (l[k][1] + Math.floor(rng() * (l[k][2] - l[k][1] + 1))), r: l[k][0]};
+}
+// n cartes Arcade différentes (jamais la secrète) : d'abord parmi celles que le joueur n'a pas, sinon des doubles
+function boTirerArcade(h, id, n) {
+  const own = aPossedees(h, id), dispo = c => c[1] !== 's' && ARC_POIDS[c[1]] > 0, sel = [];
+  const piocher = pool => {
+    while (sel.length < n && pool.length) {
+      const tot = pool.reduce((a, c) => a + ARC_POIDS[c[1]], 0); let x = rng() * tot, k = pool.length - 1;
+      for (let i = 0; i < pool.length; i++) { x -= ARC_POIDS[pool[i][1]]; if (x < 0) { k = i; break; } }
+      sel.push({id: pool[k][0], r: pool[k][1], arcade: 1}); pool.splice(k, 1);
+    }
+  };
+  piocher(ARCADE.filter(c => dispo(c) && !own.has(c[0])));
+  piocher(ARCADE.filter(c => dispo(c) && own.has(c[0])));
+  return sel;
+}
+function boEtat(h, j) {
+  const c = boCfg(h);
+  return {prix: c.prix, taille: BO_TAILLE, tarot: c.tarot, ouvert: c.ouvert, solde: ptsSolde(h, j.id), chances: BO_CHANCES, chancesArcade: ARC_POIDS,
+    lots: Object.entries(BO_LOTS).map(([id, l]) => ({id, nom: l.nom, arcade: !!l.arcade, total: l.arcade ? ARCADE.length - 2 : l.lignes[l.lignes.length - 1][2]})),
+    arcade: {n: h.un("SELECT COUNT(*) AS c FROM acartes WHERE joueur=? AND carte NOT IN ('la-cle-ancienne','le-coffre-ferme')", j.id).c, total: ARCADE.length - 2},
+    ouverts: h.un('SELECT COUNT(*) AS c FROM boosters WHERE joueur=?', j.id).c};
+}
+async function boRoute(h, j, req) {
+  if (req.method !== 'POST') return json(boEtat(h, j));
+  let b = {}; try { b = await req.json(); } catch (x) {}
+  const c = boCfg(h), lot = String(b.lot || ''), L = BO_LOTS[lot];
+  if (!L) return json({erreur: 'lot'}, {}, 400);
+  if (!c.ouvert) return json({erreur: 'ferme'}, {}, 400);
+  const now = Date.now();
+  h._boDernier = h._boDernier || new Map();
+  if (now - (h._boDernier.get(j.id) || 0) < 1200) return json({erreur: 'trop_vite'}, {}, 429);      // double clic
+  const solde = ptsSolde(h, j.id);
+  if (solde < c.prix) return json({erreur: 'solde', solde, prix: c.prix}, {}, 400);
+  if (h._boDernier.size > 2000) h._boDernier.clear();
+  h._boDernier.set(j.id, now);
+  const jour = jourParis(), login = String(j.login || '').toLowerCase(), pseudo = String(j.nom || j.login || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60) || login;
+  // --- tirage (toujours fait par le serveur) ---
+  let cartes = [];
+  if (L.arcade) {
+    let nbT = 0; for (let i = 0; i < BO_TAILLE; i++) if (c.tarot > 0 && rng() * 100 < c.tarot) nbT++;
+    cartes = boTirerArcade(h, j.id, BO_TAILLE - nbT);
+    for (let i = 0; i < nbT; i++) cartes.push(boTarot());
+  } else for (let i = 0; i < BO_TAILLE; i++) cartes.push(boTirer(lot, c.tarot));
+  cartes.sort((x, y) => BO_RANG[x.r] - BO_RANG[y.r]);       // la meilleure carte est révélée en dernier, comme en live
+  // --- enregistrement : les points et les cartes ensemble, ou rien ---
+  let pts = 0;
+  h.state.storage.transactionSync(() => {
+    h.run('INSERT INTO bq_achats(joueur,item,prix,jour,ts) VALUES(?,?,?,?,?)', j.id, 'booster-' + lot, c.prix, jour, now);
+    cartes.forEach((x, i) => {
+      if (x.arcade) {
+        x.avant = h.un('SELECT 1 AS y FROM acartes WHERE joueur=? AND carte=?', j.id, x.id) ? 1 : 0;
+        if (x.avant) { x.pts = ARCADE_DOUBLE_PTS; pts += x.pts; h.run('INSERT OR IGNORE INTO bonus(joueur,cle,pts,ts) VALUES(?,?,?,?)', j.id, 'bo-double-' + now + '-' + i, x.pts, now); }
+        else h.run('INSERT OR IGNORE INTO acartes(joueur,carte,ts,src) VALUES(?,?,?,?)', j.id, x.id, now, 'booster');
+      } else {
+        x.avant = h.un('SELECT COUNT(*) AS c FROM journal_cartes WHERE carte=? AND lower(pseudo) IN (?,?)', x.id, login, pseudo.toLowerCase()).c;   // exemplaires déjà obtenus (sert au Tarot : effacée puis ravivée)
+        h.run('INSERT INTO journal_cartes(ts,pseudo,carte,src) VALUES(?,?,?,?)', now, pseudo, x.id, 'site');
+        h.run('INSERT INTO bo_envois(ts,pseudo,carte,statut,essais,prochain,info) VALUES(?,?,?,?,0,?,?)', now, pseudo, x.id, 'attente', now, '');
+      }
+    });
+    h.run('INSERT INTO boosters(ts,joueur,pseudo,lot,cartes,prix) VALUES(?,?,?,?,?,?)', now, j.id, pseudo, lot, JSON.stringify(cartes.map(x => x.id)), c.prix);
+  });
+  h.jCache = null;
+  await boTraiter(h, false);        // envoi au Google Form ; ce qui n'est pas passé repart tout seul plus tard
+  const e = boEtat(h, j);
+  return json({ok: true, lot, cartes: cartes.map(x => ({id: x.id, r: x.r, avant: x.avant, ...(x.arcade ? {arcade: 1} : {}), ...(x.pts ? {pts: x.pts} : {})})), pts, solde: e.solde, prix: c.prix, arcade: e.arcade, ouverts: e.ouverts});
+}
+// envoi d'une carte au Google Form « Cartes gagnées » (une ligne du tableur = une carte)
+async function boEnvoyer(h, r) {
+  const url = String(h.env.BOOSTER_FORM_URL || BO_FORM.url);
+  let ok = false, info = '', definitif = false;
+  if (url === 'non') { ok = true; info = 'envoi désactivé'; }
+  else {
+    try {
+      const corps = new URLSearchParams(); corps.append(BO_FORM.pseudo, r.pseudo); corps.append(BO_FORM.carte, r.carte);
+      const rep = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: corps.toString(), redirect: 'manual', signal: AbortSignal.timeout(6000)});
+      ok = rep.status === 200; info = 'HTTP ' + rep.status;
+      // une réponse inattendue de Google (redirection, formulaire fermé, champs refusés) : on n'insiste pas, pour ne jamais écrire deux fois la même carte.
+      // L'envoi passe « en échec » et se relance à la main depuis la page admin. Seules les pannes passagères sont retentées toutes seules.
+      if (!ok && !(rep.status >= 500 || rep.status === 429 || rep.status === 408)) definitif = true;
+      try { if (rep.body) await rep.body.cancel(); } catch (e) {}
+    } catch (e) { info = 'réseau'; }
+  }
+  const essais = (r.essais || 0) + 1;
+  // nouvel essai après 1, 2, 4, 8… minutes (1 heure au plus), 10 essais en tout
+  h.run('UPDATE bo_envois SET statut=?, essais=?, prochain=?, info=? WHERE n=?', ok ? 'ok' : (definitif || essais >= 10 ? 'echec' : 'attente'), essais, Date.now() + Math.min(3600e3, 60e3 * Math.pow(2, essais - 1)), info, r.n);
+  return ok;
+}
+async function boTraiter(h, force) {
+  if (force) h.run(`UPDATE bo_envois SET statut='attente', essais=0, prochain=0 WHERE statut='echec'`);
+  const l = h.sql.exec(`SELECT * FROM bo_envois WHERE statut='attente' AND (prochain<=? OR ?=1) ORDER BY n LIMIT 20`, Date.now(), force ? 1 : 0).toArray();
+  if (l.length) await Promise.all(l.map(r => boEnvoyer(h, r)));
+  const reste = h.un(`SELECT MIN(prochain) AS t FROM bo_envois WHERE statut='attente'`);
+  if (reste && reste.t != null) {
+    const t = Math.max(reste.t, Date.now() + 1000), cur = await h.state.storage.getAlarm();
+    if (!cur || t < cur) await h.state.storage.setAlarm(t);
+  }
+}
+// après « Importer depuis Google Sheets » : les cartes de boosters que Google n'a pas encore reçues sont remises dans la copie
+function boApresImport(h) {
+  const l = h.sql.exec(`SELECT ts, pseudo, carte FROM bo_envois WHERE statut!='ok' ORDER BY n`).toArray();
+  l.forEach(r => h.run('INSERT INTO journal_cartes(ts,pseudo,carte,src) VALUES(?,?,?,?)', r.ts, r.pseudo, r.carte, 'site'));
+  return l.length;
+}
+async function boAdmin(h, act, b) {
+  if (act === 'boosters-relancer') await boTraiter(h, true);
+  const t = h.un('SELECT COUNT(*) AS c, COALESCE(SUM(prix),0) AS p FROM boosters');
+  return json({reglages: boCfg(h), total: t.c, points: t.p,
+    ouvertures: h.sql.exec('SELECT n, ts, pseudo, lot, cartes, prix FROM boosters ORDER BY n DESC LIMIT 60').toArray().map(r => ({...r, cartes: JSON.parse(r.cartes || '[]')})),
+    envois: {attente: h.un(`SELECT COUNT(*) AS c FROM bo_envois WHERE statut='attente'`).c, echec: h.un(`SELECT COUNT(*) AS c FROM bo_envois WHERE statut='echec'`).c,
+      liste: h.sql.exec(`SELECT n, ts, pseudo, carte, statut, essais, info FROM bo_envois WHERE statut!='ok' ORDER BY n DESC LIMIT 60`).toArray()}});
+}
 // <SHOOT-SIM>
 /* Clubi Shoot : moteur du jeu, 100 % déterministe (même graine + mêmes touches = même partie).
    Le navigateur l'utilise pour jouer, le serveur le rejoue pour vérifier la victoire avant de donner les points. */
@@ -1399,6 +1546,12 @@ async function shootFin(h, j, req) {
   }
   return json({ok: true, gagne: true, pts: SHOOT_PTS, nouveau});
 }
+// une date précise doit tomber le jour du format (PixelPelé = lundi…) et ne pas être déjà prise par un autre jeu du même format
+function qDateOk(h, fmt, jour, n) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(jour) || isNaN(Date.parse(jour + 'T12:00:00Z'))) return 'date';
+  if (fmtDuJour(jour) !== fmt) return 'mauvais_jour';
+  return h.un('SELECT n FROM puzzles WHERE fmt=? AND jour=? AND n!=?', fmt, jour, n || 0) ? 'date_prise' : '';
+}
 async function qAdmin(h, act, b) {
   if (act === 'q-jeux') return json(h.sql.exec('SELECT * FROM qjeux ORDER BY nom COLLATE NOCASE').toArray());
   if (act === 'q-jeux-set') {
@@ -1408,10 +1561,36 @@ async function qAdmin(h, act, b) {
     return json({ok: true, n: l.length});
   }
   if (act === 'q-liste') return json(h.sql.exec(`SELECT n, fmt, jeu, jour, length(data) AS taille FROM puzzles ORDER BY fmt, n`).toArray());
+  if (act === 'q-planning') {       // ce que le site montrera chaque jour (même règle que qPuzzle), et ce qui a déjà été joué
+    const auj = jourParis(), debut = /^\d{4}-\d{2}-\d{2}$/.test(String(b.debut || '')) ? b.debut : auj, nb = Math.max(1, Math.min(420, parseInt(b.jours, 10) || 56));
+    const tous = h.sql.exec(`SELECT n, fmt, jeu, jour FROM puzzles ORDER BY n`).toArray(), parN = new Map(tous.map(x => [x.n, x]));
+    const jours = [];
+    for (let i = 0; i < nb; i++) {
+      const jour = joursPlus(debut, i), fmt = fmtDuJour(jour); let p = tous.find(x => x.fmt === fmt && x.jour === jour), auto = 0;
+      if (!p) { const pool = tous.filter(x => x.fmt === fmt && x.jour === ''); if (pool.length) { p = pool[Math.floor(joursDepuis(jour) / 7) % pool.length]; auto = 1; } }
+      jours.push({jour, fmt, n: p ? p.n : 0, jeu: p ? p.jeu : '', auto});
+    }
+    const joues = h.sql.exec(`SELECT jour, fmt, puzzle, COUNT(*) AS joueurs FROM qparties GROUP BY jour, puzzle ORDER BY jour`).toArray().map(r => {
+      let jeu = parN.has(r.puzzle) ? parN.get(r.puzzle).jeu : '';
+      if (!jeu && r.fmt !== 'pendu') {      // jeu supprimé depuis : on retrouve son nom grâce à une bonne réponse de ce jour-là
+        const g = h.un(`SELECT essais FROM qparties WHERE jour=? AND puzzle=? AND gagne=1 LIMIT 1`, r.jour, r.puzzle);
+        if (g) { try { const e = JSON.parse(g.essais || '[]').find(x => x.ok); if (e) jeu = String(e.g); } catch (x) {} }
+      }
+      return {jour: r.jour, fmt: r.fmt, n: r.puzzle, jeu, joueurs: r.joueurs};
+    });
+    return json({aujourdhui: auj, jours, joues});
+  }
+  if (act === 'q-dater') {          // fixe (ou retire, avec jour vide) la date d'un jeu déjà préparé
+    const r = h.un('SELECT n, fmt FROM puzzles WHERE n=?', b.n); if (!r) return json({erreur: 'inconnu'}, {}, 404);
+    const jour = b.jour == null || b.jour === '' ? '' : String(b.jour);
+    if (jour) { const e = qDateOk(h, r.fmt, jour, r.n); if (e) return json({erreur: e}, {}, 400); }
+    h.run('UPDATE puzzles SET jour=? WHERE n=?', jour, r.n); return json({ok: true});
+  }
   if (act === 'q-supprimer') { h.run('DELETE FROM puzzles WHERE n=?', b.n); return json({ok: true}); }
   if (act === 'q-ajouter') {
     const fmt = String(b.fmt || ''), jeu = String(b.jeu || '').trim().slice(0, 80), jour = /^\d{4}-\d{2}-\d{2}$/.test(String(b.jour || '')) ? b.jour : '';
     if (!Object.values(QFMT).includes(fmt) || !jeu) return json({erreur: 'champs'}, {}, 400);
+    if (jour) { const e = qDateOk(h, fmt, jour, 0); if (e) return json({erreur: e}, {}, 400); }
     const d = b.data && typeof b.data === 'object' ? b.data : {}, img = x => typeof x === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(x) && x.length < 450000;
     const data = {};
     if (['pixel', 'silhouette', 'zoom'].includes(fmt)) {
