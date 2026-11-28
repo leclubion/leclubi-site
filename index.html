@@ -24,7 +24,7 @@
 <meta name="twitter:description" content="Jouez. Choisissez. Collectionnez. Lives Twitch, sondage des prochains jeux et cartes à collectionner.">
 <meta name="twitter:image" content="https://leclubion.github.io/leclubi-site/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Archivo:wght@700;800&family=Archivo+Black&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Archivo:wght@700;800&family=Archivo+Black&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#17181a; --panel:#1f2023; --line:#2e3034; --text:#ece8df; --muted:#9a978f; --accent:#c79a4b; --accent-ink:#17181a;
@@ -1308,6 +1308,72 @@ header .logo.lgfl{animation:lgfl 1.4s ease-in-out 1}
 .cbp-end{text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
 @media (max-width:900px){.cbp-rules,.cbp-modes{grid-template-columns:1fr}}
 header nav>a[hidden]{display:none}
+
+/* Collection : nouvelle mise en page (maquette) */
+.cl-full{max-width:none!important;padding-left:28px;padding-right:28px}
+.cl-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cl-full .cl-top{margin-bottom:18px;align-items:center}
+.cl-lay{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.cl-side{flex:0 1 230px;min-width:200px}
+.cl-main{flex:999 1 640px;min-width:0}
+.cl-sh{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:10px;border-bottom:1px solid color-mix(in srgb,var(--text) 18%,transparent)}
+.cl-sh h2{margin:0;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.cl-mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:500}
+.cl-sh .cl-mono{font-size:12px;color:var(--muted)}
+.cl-set{display:block;width:100%;cursor:pointer;min-height:48px;padding:12px 0 10px;border:0;border-bottom:1px solid var(--line);background:transparent;font:400 14px Inter,sans-serif;color:var(--muted);text-align:left}
+.cl-set>span{display:flex;align-items:center;gap:10px}
+.cl-set .mk{font-size:10px;color:color-mix(in srgb,var(--text) 22%,transparent)}
+.cl-set .lb{flex:1;min-width:0}
+.cl-set .cl-mono{font-size:12px;color:var(--muted)}
+.cl-set .br{display:block;height:2px;background:var(--line);margin:8px 0 0 20px}.cl-set .br i{display:block;height:100%;background:color-mix(in srgb,var(--text) 35%,transparent)}
+.cl-set:hover{color:var(--text)}
+.cl-set[aria-selected=true]{font-weight:600;color:var(--text)}.cl-set[aria-selected=true] .mk{color:var(--accent)}.cl-set[aria-selected=true] .br i{background:var(--accent)}
+.cl-sidenote{margin:14px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+.cl-band{display:flex;flex-wrap:wrap;align-items:stretch;border-top:1px solid color-mix(in srgb,var(--text) 18%,transparent);border-bottom:1px solid color-mix(in srgb,var(--text) 18%,transparent)}
+.cl-band>div{padding:14px 24px;border-left:1px solid var(--line)}
+.cl-band>div:first-child{flex:1 1 260px;padding-left:0;border-left:0}
+.cl-band .bp{flex:1 1 220px}.cl-band .bn{flex:0 1 150px}
+.cl-band h2{margin:0;font:400 30px/1.1 var(--display);text-transform:uppercase;letter-spacing:.01em}
+.cl-band p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.cl-band .k{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.cl-band .k .cl-mono{letter-spacing:0;color:var(--text)}
+.cl-band .br{height:2px;background:var(--line);margin-top:12px}.cl-band .br i{display:block;height:100%;background:var(--accent)}
+.cl-band .pc{margin-top:8px;font-size:12px;color:var(--muted)}
+.cl-band .v{font-size:24px;margin-top:4px}
+.cl-tools{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);margin-bottom:18px}
+.cl-tg{display:flex;flex-wrap:wrap;gap:2px}
+.cl-tg button{height:44px;padding:0 10px;border:0;background:transparent;cursor:pointer;font:400 13px Inter,sans-serif;display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.cl-tg button:hover{color:var(--text)}
+.cl-tg button[aria-pressed=true]{color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+.cl-tg button i{font-style:normal;font-size:9px}
+.cl-sz{display:flex;margin-left:auto;border:1px solid color-mix(in srgb,var(--text) 18%,transparent)}
+.cl-sz button{width:44px;height:42px;border:0;cursor:pointer;font:500 12px 'JetBrains Mono',ui-monospace,monospace;background:transparent;color:var(--muted)}
+.cl-sz button[aria-pressed=true]{background:var(--text);color:var(--bg)}
+.cl-g{margin-bottom:22px}
+.cl-gh{margin:0 0 10px;display:flex;align-items:center;gap:10px;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.cl-gh i{font-style:normal;font-size:9px}.cl-gh .cl-mono{letter-spacing:0;color:color-mix(in srgb,var(--muted) 70%,transparent)}.cl-gh u{flex:1;height:1px;background:var(--line);text-decoration:none}
+.cl-full .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--csz,108px),1fr));gap:14px 12px}
+.cl-c{margin:0;min-width:0}
+.cl-c .card,.cl-c .card .face{border-radius:5px}
+.cl-c .card:hover,.cl-c .card:focus-visible{transform:translateY(-3px)}
+.cl-c .card .face.back::before{inset:5px}
+.cl-c figcaption{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:5px;font-size:12px}
+.cl-c figcaption .cl-mono{color:var(--muted)}
+.cl-c .rr{font:500 11px 'JetBrains Mono',ui-monospace,monospace}
+.cl-c .dup{top:0;right:0;min-width:0;padding:2px 6px;border:0;border-radius:0 5px 0 4px;background:#0e0e10;color:#ece8df;font:500 11px 'JetBrains Mono',ui-monospace,monospace;box-shadow:none}
+.cl-c .dup.ok{background:var(--accent);color:var(--accent-ink)}
+.cl-full .cl-vide{border-radius:0}
+.cl-full .cl-rew{margin-top:22px}.cl-full .cl-rl{border-radius:0;background:transparent;border-width:0 0 1px;padding:10px 0}
+.cl-full .cl-bonus{margin-top:6px;padding-top:12px}
+@media (max-width:760px){.cl-full{padding-left:16px;padding-right:16px}.cl-side{flex:1 1 100%}.cl-band>div{padding:12px 14px}.cl-band>div:first-child{flex-basis:100%;padding-right:0}.cl-band .bp{border-left:0;padding-left:0}.cl-sz{margin-left:0}}
+.cpemb.cl-full{padding:0!important}
+.cl-full .ac-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:14px 12px}
+.cl-full .ac-card{border-radius:5px}
+.cl-full .ac-stats b{font:500 13px 'JetBrains Mono',ui-monospace,monospace}
+.cl-full .ac-prog{height:2px;border:0;border-radius:0;background:var(--line)}.cl-full .ac-prog i{background:var(--accent)}
+.cl-full .ac-chips{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.cl-full .ac-chips button{height:44px;padding:0 10px;border:0;border-radius:0;background:transparent;color:var(--muted);font:400 13px Inter,sans-serif;cursor:pointer}
+.cl-full .ac-chips button[aria-pressed=true]{color:var(--text);background:transparent;box-shadow:inset 0 -2px 0 var(--accent)}
 .cl-bonus{margin-top:22px;padding-top:16px;border-top:1px dashed color-mix(in srgb,var(--accent) 45%,transparent)}.cl-bh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:12px}.cl-bh b{color:var(--accent);letter-spacing:.06em;text-transform:uppercase;font-size:14px}.cl-bh span{color:var(--muted);font-size:13px}
 </style>
 </head>
@@ -1691,26 +1757,30 @@ header nav>a[hidden]{display:none}
 
 <div class="view" id="v-boosters" hidden>
   <section>
-    <div class="wrap" id="bst"></div>
+    <div class="wrap bst-w" id="bst"></div>
   </section>
 </div>
 
 <div class="view" id="v-collection" hidden>
   <section>
-    <div class="wrap w1240 cl-wrap">
+    <div class="wrap cl-wrap cl-full">
       <div class="cl-top">
         <div>
           <div class="cl-sw"><a href="#collection" aria-current="page">Les cartes</a><a href="#boosters">Boosters</a><a href="#collectionneurs">Collectionneurs</a></div>
-          <h1 class="h8">Collection officielle</h1>
+          <h1 class="cl-sr">Collection officielle</h1>
         </div>
         <div class="bar2" id="acct"></div>
       </div>
-      <div class="tabs" role="tablist" aria-label="Saisons" id="tabs"></div>
-      <div id="cfil"></div>
-      <p class="msg" id="msg" aria-live="polite"></p>
-      <div id="export"></div>
-      <div id="cready"></div>
-      <div id="panel"></div>
+      <div class="cl-lay">
+        <div class="cl-side" role="tablist" aria-label="Sets de cartes" aria-orientation="vertical" id="tabs"></div>
+        <div class="cl-main">
+          <div id="cfil"></div>
+          <p class="msg" id="msg" aria-live="polite"></p>
+          <div id="export"></div>
+          <div id="cready"></div>
+          <div id="panel"></div>
+        </div>
+      </div>
       <details class="coll-more">
         <summary>Titres, badges et fiche de ce collectionneur</summary>
         <div id="vit"></div>
@@ -2201,19 +2271,38 @@ function render(newId){
   if(window.CompteVitrine) window.CompteVitrine();
   renderBadges();
 
-  var cnt = function(x){ var cs = cardsOf(x); return !cs.length ? 'bientôt' : (who ? cs.filter(function(c){ return has(c.id); }).length + '/' + cs.length : String(cs.length)); };
-  var curS = SEASONS.filter(function(z){ return z.id === current; })[0];
-  document.getElementById('tabs').innerHTML = '<div class="tabdd"><button type="button" class="tab" role="tab" aria-haspopup="true" aria-selected="' + !!curS + '" data-tdd="1"><span>' + (curS ? curS.label : 'Saisons') + '</span>' + (curS ? '<span class="tc">' + cnt(curS) + '</span>' : '') + '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="tabddm" role="menu">' + SEASONS.map(function(z){
-    return '<button type="button" role="menuitem" data-season="' + z.id + '"' + (z.id === current ? ' class="on"' : '') + '><span>' + z.label + '</span><span class="tc">' + cnt(z) + '</span></button>';
-  }).join('') + '</div></div>' + (who && tarotCount(who) ? '<button class="tab tarot" role="tab" aria-selected="' + tarotMode + '" data-season="tarot"><span>Tarot</span><span class="tc">' + tarotOwned().length + '/' + TAROT.cartes.length + '</span></button>' : '') + '<button class="tab" role="tab" aria-selected="' + arcadeMode + '" data-season="arcade"><span>Arcade</span></button><button class="tab" role="tab" aria-selected="' + relMode + '" data-season="reliques"><span>Reliques</span>' + (who && window.CompteReliques ? '<span class="tc">' + window.CompteReliques(who).length + '/4</span>' : '') + '</button>';
+  var setBtn = function(id, label, o, tot){
+    var on = id === current, pct = tot ? Math.round(100 * (o || 0) / tot) : 0;
+    return '<button type="button" class="cl-set" role="tab" data-season="' + id + '" aria-selected="' + on + '"><span><span class="mk">◆</span><span class="lb">' + label + '</span><span class="cl-mono">' + (tot ? (who ? o + '/' + tot : tot) : (o == null ? '' : 'bientôt')) + '</span></span>' +
+      (tot ? '<span class="br"><i style="width:' + (who ? pct : 0) + '%"></i></span>' : '') + '</button>';
+  };
+  var tO = 0, tC = 0, items = SEASONS.map(function(z){ var cs = cardsOf(z), o = who ? cs.filter(function(c){ return has(c.id); }).length : 0; tO += o; tC += cs.length; return setBtn(z.id, z.label, o, cs.length); });
+  if(who && tarotCount(who)) items.push(setBtn('tarot', 'Tarot', tarotOwned().length, TAROT.cartes.length));
+  items.push(setBtn('arcade', 'Arcade', null, 0));
+  items.push(setBtn('reliques', 'Reliques', who && window.CompteReliques ? window.CompteReliques(who).length : 0, who && window.CompteReliques ? 4 : 0));
+  document.getElementById('tabs').innerHTML = '<div class="cl-sh"><h2>Progression</h2><span class="cl-mono">' + (who ? tO + '/' + tC : tC + ' cartes') + '</span></div>' + items.join('') +
+    '<p class="cl-sidenote">10 Communes ou 5 Peu communes en double = une roue ou des ClubiGold.</p>';
 
   var fil = document.getElementById('cfil');
+  if(cardFilter === 'missing'){ cardFilter = 'all'; showFilter = 'miss'; }
+  if(!who) showFilter = 'all';
   if(!arcadeMode && !tarotMode && !relMode && cards.length){
-    var rars = s.groups.map(function(g){ return g[0]; }), FL = [['all', 'Toutes']].concat(rars.map(function(r){ return [r, r === 'Commune' ? 'Communes' : r === 'Peu commune' ? 'Peu communes' : r === 'Rare' ? 'Rares' : r === 'Légendaire' ? 'Légendaires' : r === 'Spéciale' ? 'Spéciales' : r]; })).concat(who ? [['missing', 'Manquantes']] : []);
-    if(FL.every(function(f){ return f[0] !== cardFilter; })) cardFilter = 'all';
-    fil.innerHTML = '<div class="cl-prog"><div class="cl-pb"><b>' + (who ? got : '?') + ' / ' + cards.length + '</b><i><u style="width:' + (who && cards.length ? Math.round(got / cards.length * 100) : 0) + '%"></u></i></div><div class="cl-f">' +
-      FL.map(function(f){ return '<button type="button" data-cf="' + f[0] + '" aria-pressed="' + (cardFilter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div></div>';
-  } else fil.innerHTML = '';
+    var rars = s.groups.map(function(g){ return g[0]; });
+    if(cardFilter !== 'all' && rars.indexOf(cardFilter) < 0) cardFilter = 'all';
+    var pct = who && cards.length ? Math.round(got / cards.length * 100) : 0, dbl = 0;
+    if(who) cardsAll(s).forEach(function(c){ var k = copies(who, c.id); if(has(c.id) && k > 1) dbl += k - 1; });
+    var tb = function(attr, v, cur, label, dot){ return '<button type="button" ' + attr + '="' + v + '" aria-pressed="' + (cur === v) + '">' + (dot ? '<i style="color:' + dot + '">◆</i>' : '') + label + '</button>'; };
+    fil.innerHTML = '<div class="cl-band"><div><h2>' + esc(s.label) + '</h2><p>' + esc(s.intro || '') + '</p></div>' +
+      '<div class="bp"><div class="k"><span>Possédées</span><span class="cl-mono">' + (who ? got : '?') + '/' + cards.length + '</span></div><div class="br"><i style="width:' + pct + '%"></i></div><div class="pc cl-mono">' + (who ? pct + ' %' : 'Choisis un viewer') + '</div></div>' +
+      '<div class="bn"><div class="k"><span>Doublons</span></div><div class="v cl-mono">' + (who ? dbl : '–') + '</div></div>' +
+      '<div class="bn"><div class="k"><span>Manquantes</span></div><div class="v cl-mono">' + (who ? cards.length - got : '–') + '</div></div></div>' +
+      '<div class="cl-tools"><div class="cl-tg" role="group" aria-label="Rareté">' + tb('data-cf', 'all', cardFilter, 'Toutes') + rars.map(function(r){ return tb('data-cf', r, cardFilter, r, RCOLC[r]); }).join('') + '</div>' +
+      (who ? '<div class="cl-tg" role="group" aria-label="Affichage">' + tb('data-cs', 'all', showFilter, 'Tout') + tb('data-cs', 'own', showFilter, 'Obtenues') + tb('data-cs', 'miss', showFilter, 'Manquantes') + '</div>' : '') +
+      '<div class="cl-sz" role="group" aria-label="Taille des cartes">' + [['s', 'S', 'Petites cartes'], ['m', 'M', 'Cartes moyennes'], ['l', 'L', 'Grandes cartes']].map(function(z){ return '<button type="button" data-csz="' + z[0] + '" aria-pressed="' + (cardSize === z[0]) + '" aria-label="' + z[2] + '">' + z[1] + '</button>'; }).join('') + '</div></div>';
+  } else {
+    var T = arcadeMode ? ['Arcade', 'Les cartes exclusives au site : une pioche à chaque Jeu du jour réussi, ou dans la boutique.'] : tarotMode ? ['Tarot', 'Les Dieux Oubliés : ils ne s’achètent pas, mais peuvent tomber dans un booster ou en live.'] : ['Reliques', 'Les secrets du site : chaque relique trouvée rapporte des points.'];
+    fil.innerHTML = '<div class="cl-band" style="margin-bottom:18px"><div><h2>' + T[0] + '</h2><p>' + T[1] + '</p></div></div>';
+  }
 
   if(arcadeMode){
     document.getElementById('panel').innerHTML = '<div id="acmain"></div>';
@@ -2223,10 +2312,17 @@ function render(newId){
   if(!arcadeMode && !tarotMode && !relMode){
     if(!cards.length) document.getElementById('panel').innerHTML = '<div class="soon">Cette saison n\'est pas encore ouverte. Les cartes arriveront ici.</div>';
     else {
-      var vis = cards.filter(function(c){ return cardFilter === 'all' || (cardFilter === 'missing' ? !has(c.id) : c.r === cardFilter); }), idx = 0;
+      var idx = 0, gi = 0, gh = '';
       var rl = who ? s.groups.map(function(g){ var part = cards.slice(idx, idx + g[1]), n = part.filter(function(c){ return has(c.id); }).length; idx += g[1]; var r = lineReward(s, g, n === g[1]); return r ? '<div class="cl-rl"><span>' + rIco(g[0]) + g[0] + ' · ' + n + ' / ' + g[1] + '</span>' + r + '</div>' : ''; }).join('') : '';
-      document.getElementById('panel').innerHTML = '<div class="cl-grid">' + (vis.length ? vis.map(function(c){ return cardHtml(c, cards.length, newId); }).join('') : '<div class="cl-vide">Aucune carte dans ce filtre.</div>') + '</div>' +
-        bonusHtml(s, cards.length, newId) +
+      s.groups.forEach(function(g){
+        var part = cards.slice(gi, gi + g[1]); gi += g[1];
+        if(cardFilter !== 'all' && cardFilter !== g[0]) return;
+        var n = part.filter(function(c){ return has(c.id); }).length, vis = part.filter(visibleC);
+        if(!vis.length) return;
+        gh += '<div class="cl-g"><h3 class="cl-gh"><i style="color:' + RCOLC[g[0]] + '">◆</i>' + (g[2] || g[0]) + '<span class="cl-mono">' + (who ? n + '/' : '') + g[1] + '</span><u></u></h3><div class="cl-grid">' + vis.map(function(c){ return cardFig(c, cards.length, newId); }).join('') + '</div></div>';
+      });
+      document.getElementById('panel').innerHTML = '<div style="--csz:' + CSZ[cardSize] + 'px">' + (gh || '<div class="cl-grid"><div class="cl-vide">Aucune carte dans ce filtre.</div></div>') +
+        bonusHtml(s, cards.length, newId) + '</div>' +
         '<div class="cl-rew">' + rl + seasonReward(s, cards) + '</div>';
     }
   }
@@ -2237,14 +2333,29 @@ function render(newId){
   }, 80);
 }
 function bonusHtml(s, total, newId){
-  var b = bonusOf(s).filter(function(c){ return cardFilter === 'all' || cardFilter === c.r || (cardFilter === 'missing' && !has(c.id)); });
+  var b = bonusOf(s).filter(function(c){ return (cardFilter === 'all' || cardFilter === c.r) && visibleC(c); });
   if(!b.length) return '';
   return '<div class="cl-bonus"><div class="cl-bh"><b>Carte bonus</b><span>En plus des ' + total + ' cartes : elle ne compte pas dans la complétion de la saison.</span></div><div class="cl-grid">' +
-    b.map(function(c){ return cardHtml(c, total, newId); }).join('') + '</div></div>';
+    b.map(function(c){ return cardFig(c, total, newId); }).join('') + '</div></div>';
+}
+// nouvelle collection (maquette) : couleur et lettre de chaque rareté, filtre Tout / Obtenues / Manquantes, taille des cartes
+var RCOLC = {'Commune':'var(--rc-c)', 'Peu commune':'var(--rc-u)', 'Rare':'var(--rc-r)', 'Légendaire':'var(--rc-l)', 'Spéciale':'var(--rc-s)'};
+var RCOURT = {'Commune':'C', 'Peu commune':'PC', 'Rare':'R', 'Légendaire':'L', 'Spéciale':'S'};
+var CSZ = {s:80, m:96, l:132}, showFilter = 'all', cardSize = 'm';
+try{ var _cz = localStorage.getItem('leclubi-csz'); if(CSZ[_cz]) cardSize = _cz; }catch(e){}
+function visibleC(c){ return showFilter === 'all' || (showFilter === 'own' ? has(c.id) : !has(c.id)); }
+function cardFig(c, total, newId){
+  return '<figure class="cl-c">' + cardHtml(c, total, newId) + '<figcaption><span class="cl-mono">' + (c.bonus ? 'Bonus' : pad(c.n)) + '</span><span class="rr" style="color:' + (RCOLC[c.r] || 'var(--muted)') + '">' + (RCOURT[c.r] || '') + '</span></figcaption></figure>';
 }
 function setMsg(t){ document.getElementById('msg').textContent = t || ''; }
 
-document.addEventListener('click', function(e){ var b = e.target.closest('[data-cf]'); if(!b) return; cardFilter = b.getAttribute('data-cf'); render(); });
+document.addEventListener('click', function(e){
+  var b = e.target.closest('[data-cf],[data-cs],[data-csz]'); if(!b) return;
+  if(b.hasAttribute('data-cf')) cardFilter = b.getAttribute('data-cf');
+  else if(b.hasAttribute('data-cs')) showFilter = b.getAttribute('data-cs');
+  else { cardSize = b.getAttribute('data-csz'); try{ localStorage.setItem('leclubi-csz', cardSize); }catch(err){} }
+  render();
+});
 document.addEventListener('change', function(e){
   if(e.target.id !== 'who') return;
   who = e.target.value === '' ? '' : Object.keys(COLLECTIONS)[+e.target.value];

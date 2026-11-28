@@ -1,5 +1,6 @@
-/* Boosters du site : page « Boosters » (menu Cartes). On y ouvre des boosters de 3 cartes avec les points de la boutique.
-   Le tirage est fait par le serveur (mêmes chances qu'en live). S'appuie sur window.lcCompte (compte Twitch). */
+/* Boosters du site : page « Boosters » (menu Cartes), dans le style de la maquette validée.
+   On y ouvre des boosters de 3 cartes avec les points de la boutique. Le tirage est fait par le serveur (mêmes chances qu'en live).
+   S'appuie sur window.lcCompte (compte Twitch). */
 (function () {
   var C = function () { return window.lcCompte; };
   var g = function (i) { return document.getElementById(i); };
@@ -8,113 +9,114 @@
   function api(chemin, body) { var c = C(); return c.appel(chemin, {session: c.sess(), body: body}); }
   function connecte() { var c = C(); return c && c.etat() === 'in' && c.moi(); }
 
-  // ---- Les boosters : couleurs du paquet et texte ----
+  // ---- Les boosters : couleurs du paquet (mêmes thèmes que la maquette) ----
   var LOTS = {
-    s1: {nom: 'Saison 1', court: 'SAISON 1', txt: 'Trois cartes de la Saison 1.', fa: '#ff8a78', fb: '#c8202a', fc: '#5a0810', fd: '#e5434a', ink: '#f6dd92', cr: '#43050b', glow: '200,32,42'},
-    halloween: {nom: 'Saison Halloween', court: 'HALLOWEEN', txt: 'Trois cartes de la Saison Halloween.', fa: '#b07cff', fb: '#5a22b0', fc: '#1c0840', fd: '#8148e6', ink: '#ffb45a', cr: '#160632', glow: '122,63,224'},
-    s2: {nom: 'Saison 2', court: 'SAISON 2', txt: 'Trois cartes de la Saison 2.', fa: '#66b2ff', fb: '#1a5fd0', fc: '#071f55', fd: '#3383ec', ink: '#f6dd92', cr: '#061a44', glow: '26,95,208'},
-    arcade: {nom: 'Arcade', court: 'ARCADE', txt: 'Trois cartes Arcade différentes, d’abord parmi celles que tu n’as pas encore.', fa: '#3a3f4a', fb: '#16181d', fc: '#0a0b0e', fd: '#2a2e36', ink: '#e2b866', cr: '#000', glow: '199,154,75'}
+    s1: {nom: 'Saison 1', court: 'SAISON 1', txt: 'Trois cartes de la Saison 1.', fa: '#ff8a78', fb: '#c8202a', fc: '#5a0810', fd: '#e5434a', ink: '#f6dd92', cr: '#43050b', e1: '#f4d98a', glow: '#c8202a'},
+    halloween: {nom: 'Halloween', court: 'HALLOWEEN', txt: 'Trois cartes de la Saison Halloween.', fa: '#b07cff', fb: '#5a22b0', fc: '#1c0840', fd: '#8148e6', ink: '#ffb45a', cr: '#160632', e1: '#ffb45a', glow: '#7a3fe0'},
+    s2: {nom: 'Saison 2', court: 'SAISON 2', txt: 'Trois cartes de la Saison 2.', fa: '#66b2ff', fb: '#1a5fd0', fc: '#071f55', fd: '#3383ec', ink: '#f6dd92', cr: '#061a44', e1: '#f4d98a', glow: '#1a5fd0'},
+    arcade: {nom: 'Arcade', court: 'ARCADE', txt: 'Trois cartes Arcade différentes, d’abord parmi celles que tu n’as pas encore.', fa: '#3a3f4a', fb: '#16181d', fc: '#0a0b0e', fd: '#2a2e36', ink: '#e2b866', cr: '#000000', e1: '#e2b866', glow: '#c79a4b'}
   };
   var ORDRE = ['s1', 'halloween', 's2', 'arcade'];
   var RNOM = {commune: 'Commune', peucommune: 'Peu commune', rare: 'Rare', legendaire: 'Légendaire', speciale: 'Spéciale', tarot: 'Tarot', c: 'Commune', u: 'Peu commune', r: 'Rare', l: 'Légendaire', s: 'Secrète'};
-  var RCOL = {commune: 'var(--rc-c)', peucommune: 'var(--rc-u)', rare: 'var(--rc-r)', legendaire: 'var(--rc-l)', speciale: 'var(--rc-s)', tarot: '#c8a2ff', c: 'var(--rc-c)', u: 'var(--rc-u)', r: 'var(--rc-r)', l: 'var(--rc-l)', s: 'var(--rc-s)'};
+  var RCOL = {commune: '#9aa0aa', peucommune: '#3fcf9b', rare: '#4a8aff', legendaire: '#ffb02e', speciale: '#ff5fa8', tarot: '#c8a2ff', c: '#9aa0aa', u: '#3fcf9b', r: '#4a8aff', l: '#ffb02e', s: '#ff5fa8'};
+  var RANG = {commune: 0, peucommune: 1, rare: 2, legendaire: 3, speciale: 4, c: 0, u: 1, r: 2, l: 3, s: 4, tarot: 5};
   var ERR = {solde: 'Pas assez de points pour le moment.', ferme: 'Les boosters ne sont pas disponibles pour le moment.', trop_vite: 'Une seconde : ton dernier booster est encore en cours.', lot: 'Ce booster n’existe pas.', session: 'Ta connexion a expiré : reconnecte-toi.'};
+  var MONO = "'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace";
 
   var css = [
-    '.bst-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:22px}',
-    '.bst-eye{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600}',
-    '.bst-top h1{margin:6px 0 0;font:800 clamp(30px,5vw,44px)/1.08 \'Archivo\',sans-serif;text-transform:uppercase}',
-    '.bst-top>div:first-child{flex:1 1 340px;min-width:0}',
-    '.bst-lead{margin:8px 0 0;color:var(--muted);max-width:46ch;font-size:15px;line-height:1.55}',
-    '.bst-bal{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 22px}',
-    '.bst-bal small{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}',
-    '.bst-bal b{font:800 30px/1.1 var(--display);color:var(--accent)}',
-    '.bst-bal p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}.bst-bal p a{color:var(--accent)}',
-    '.bst-sep{width:1px;align-self:stretch;background:var(--line)}',
-    '.bst-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}',
-    '.bst-tabs button{cursor:pointer;border-radius:999px;padding:9px 18px;font:600 14px Inter,sans-serif;border:1px solid var(--line);background:transparent;color:var(--muted);display:inline-flex;align-items:center;gap:8px}',
-    '.bst-tabs button i{width:10px;height:14px;border-radius:2px;display:block}',
-    '.bst-tabs button small{font:500 12px Inter,sans-serif;opacity:.8}',
-    '.bst-tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}',
-    '.bst-msg{min-height:22px;margin:0 0 14px;font-size:14px;color:var(--accent)}',
-    '.bst-stage{scroll-margin-top:84px;position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:24px 56px;border:1px solid var(--line);border-radius:20px;padding:34px 28px;color:#f3ecdc;overflow:hidden;background:radial-gradient(ellipse at 28% 45%,rgba(var(--bg1),.55) 0,transparent 55%),radial-gradient(ellipse at 88% 80%,rgba(var(--bg1),.28) 0,transparent 55%),#121315}',
-    '.bst-pack{flex:0 1 250px;display:flex;justify-content:center}',
-    '.bst-pack svg{display:block;width:100%;max-width:250px;height:auto;filter:drop-shadow(0 26px 34px rgba(0,0,0,.6))}',
+    '.bst-w{max-width:none!important;padding:0 28px}',
+    '.bst-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-bottom:18px}',
+    '.bst-head .bst-sol{font-family:' + MONO + ';font-size:13px;color:var(--accent)}',
+    '.bst-lay{display:flex;flex-wrap:wrap;align-items:stretch;border:1px solid var(--line);min-height:640px}',
+    '.bst-list{flex:0 1 300px;min-width:240px;border-right:1px solid var(--line);padding:8px 0;background:var(--panel)}',
+    '.bst-it{display:flex;align-items:center;gap:14px;width:100%;min-height:74px;padding:12px 24px;border:0;border-bottom:1px solid var(--line);cursor:pointer;background:transparent;color:var(--muted);text-align:left;font:inherit}',
+    '.bst-it:last-child{border-bottom:0}.bst-it:hover{color:var(--text)}',
+    '.bst-it[aria-pressed=true]{background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text)}',
+    '.bst-it[disabled]{cursor:default}',
+    '.bst-th{flex:none;width:34px;height:50px}',
+    '.bst-it .tx{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}',
+    '.bst-it .nm{font-family:var(--display);font-size:15px;letter-spacing:.02em;text-transform:uppercase}',
+    '.bst-it .sb{font-family:' + MONO + ';font-size:11px;color:var(--muted)}',
+    '.bst-it .mk{font-size:10px;color:transparent}.bst-it[aria-pressed=true] .mk{color:var(--accent)}',
+    '.bst-stage{flex:999 1 640px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 56px;padding:24px 28px;color:#ece8df;scroll-margin-top:84px;' +
+      'background:radial-gradient(ellipse at 32% 45%,var(--glow66) 0%,transparent 50%),radial-gradient(ellipse at 85% 75%,var(--glow33) 0%,transparent 55%),#121315}',
+    '.bst-pack{flex:1 1 300px;display:flex;justify-content:center;align-items:center;padding:30px 10px}',
+    '.bst-pack svg{display:block;width:320px;max-width:100%;height:auto;filter:drop-shadow(0 34px 44px rgba(0,0,0,.6))}',
     '.bst-pack.bst-shake svg{animation:bstShake .5s ease-in-out infinite}',
-    '.bst-info{flex:1 1 320px;max-width:470px;display:flex;flex-direction:column;gap:16px}',
-    '.bst-info h2{margin:0;font:800 clamp(28px,4.4vw,44px)/1.02 var(--display);text-transform:uppercase;color:#fff}',
-    '.bst-k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#e8d9b8;font-weight:600}',
-    '.bst-info p{margin:0;font-size:15px;line-height:1.55;color:#ded5c2}',
-    '.bst-prog{display:flex;align-items:center;gap:12px;font-size:14px;color:#ded5c2}',
-    '.bst-jauge{display:block;flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}.bst-jauge i{display:block;height:100%;border-radius:99px;background:#f4d98a}',
-    '.bst-odds{margin:0;padding:0;list-style:none;border:1px solid rgba(255,255,255,.14);border-radius:14px;overflow:hidden;background:rgba(0,0,0,.22);display:grid;grid-template-columns:1fr 1fr}',
-    '.bst-odds li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;font-size:14px;border-bottom:1px solid rgba(255,255,255,.08)}',
-    '.bst-odds li:nth-child(odd){border-right:1px solid rgba(255,255,255,.08)}',
-    '.bst-odds li:last-child,.bst-odds li:nth-last-child(2):nth-child(odd){border-bottom:0}',
-    '.bst-odds li:last-child:nth-child(odd){grid-column:1 / -1;border-right:0}',
-    '.bst-odds li span:first-child{display:inline-flex;align-items:center;gap:9px}.bst-odds li i{width:9px;height:9px;border-radius:50%;display:block;flex:none}',
-    '.bst-odds li b{font-weight:600;color:#fff;white-space:nowrap}',
-    '.bst-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}',
-    '.bst-b{cursor:pointer;border:2px solid #fff0b8;border-radius:12px;padding:13px 26px;font:700 16px Inter,sans-serif;color:#3a0a10;background:linear-gradient(#ffe9a0,#e7b94a 55%,#c08a28);white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:10px}',
-    '.bst-b small{font:700 14px Inter,sans-serif;opacity:.75}',
-    '.bst-b[disabled]{cursor:not-allowed;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#e8d9b8}',
-    '.bst-b.bst-g{border:1px solid rgba(255,255,255,.3);background:transparent;color:#f3ecdc;font-weight:600}',
-    '.bst-cta[hidden]{display:none}',
-    '.bst-h{font-size:13px;color:#ded5c2}.bst-h a{color:#ffe08a}',
-    '.bst-note{margin:16px 0 0;font-size:14px;color:var(--muted);line-height:1.6}.bst-note b{color:var(--text)}',
-    /* cartes révélées */
-    '.bst-res{flex:1 1 100%;display:flex;flex-direction:column;align-items:center;gap:26px}',
-    '.bst-res h2{margin:0;font:800 clamp(24px,4vw,36px)/1.05 var(--display);text-transform:uppercase;color:#fff;text-align:center}',
-    '.bst-res .bst-k{text-align:center}',
-    '.bst-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:22px 30px;width:100%}',
-    '.bst-c{width:min(200px,27vw);min-width:96px;text-align:center;--rc:var(--rc-c)}',
-    '.bst-fl{position:relative;aspect-ratio:200/303;perspective:900px;cursor:pointer;border:0;padding:0;background:none;width:100%;display:block}',
+    '.bst-info{flex:1 1 320px;max-width:440px;display:flex;flex-direction:column;gap:22px;padding:10px 10px 10px 0}',
+    '.bst-k{margin:0;font-family:' + MONO + ';font-size:12px;letter-spacing:.04em;color:#d8d3c8;text-transform:uppercase}',
+    '.bst-info h1{margin:6px 0 0;font-family:var(--display);font-weight:400;font-size:clamp(36px,5vw,54px);line-height:1;text-transform:uppercase;color:#fff}',
+    '.bst-odds{border-top:1px solid rgba(236,232,223,.25)}',
+    '.bst-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(236,232,223,.1);font-size:13px}',
+    '.bst-row.p{padding:10px 0;border-bottom-color:rgba(236,232,223,.14)}',
+    '.bst-row>span:first-child{color:#d8d3c8}.bst-row i{font-style:normal;font-size:9px;margin-right:10px}',
+    '.bst-row b{font-family:' + MONO + ';font-weight:500;color:#ece8df}',
+    '.bst-go{display:flex;align-items:stretch;min-height:54px;border:0;padding:0;cursor:pointer;background:#e2b866;color:#141517;font:700 14px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;text-align:left}',
+    '.bst-go>span:first-child{flex:1;display:flex;align-items:center;padding:0 20px}',
+    '.bst-go>span+span{display:flex;align-items:center;padding:0 18px;border-left:1px solid rgba(20,21,23,.25);font-family:' + MONO + ';letter-spacing:0}',
+    '.bst-go:hover{background:#ecc677}.bst-go[disabled]{cursor:not-allowed;background:rgba(236,232,223,.14);color:rgba(236,232,223,.6)}.bst-go[disabled]>span+span{border-left-color:rgba(236,232,223,.18)}',
+    '.bst-go.sm{min-height:50px;font-size:13px}.bst-go.sm>span:first-child{flex:none}',
+    '.bst-out2{display:flex;align-items:center;min-height:50px;padding:0 20px;color:#ece8df;text-decoration:none;font:600 13px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;box-shadow:inset 0 0 0 1px #3a3c42;background:transparent;border:0;cursor:pointer}',
+    '.bst-out2:hover{box-shadow:inset 0 0 0 1px #6a6c72}',
+    '.bst-note{margin:0;font-size:13px;line-height:1.55;color:#c9c4b9}.bst-note .m{font-family:' + MONO + ';color:#e2b866}.bst-note a{color:#e2b866}',
+    '.bst-msg{margin:0;font-size:13px;color:#ffd070;min-height:0}',
+    /* ouverture */
+    '.bst-res{flex:1 1 100%;display:flex;flex-direction:column;align-items:center;gap:34px;padding:20px 0}',
+    '.bst-res .hd{text-align:center}',
+    '.bst-res h2{margin:8px 0 0;font-family:var(--display);font-weight:400;font-size:clamp(30px,4vw,42px);line-height:1;text-transform:uppercase;color:#fff}',
+    '.bst-cards{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:28px 36px}',
+    '.bst-c{margin:0;width:min(210px,40vw);--rc:#9aa0aa}.bst-c.top{width:min(240px,44vw)}',
+    '.bst-fl{position:relative;display:block;width:100%;aspect-ratio:200/303;perspective:900px;cursor:pointer;border:0;padding:0;background:none}',
     '.bst-c.bst-tarot .bst-fl{aspect-ratio:7/12}.bst-c.bst-arc .bst-fl{aspect-ratio:2/3}',
     '.bst-in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.2,.8,.2,1)}',
     '.bst-c.bst-vu .bst-in{transform:rotateY(180deg)}',
-    '.bst-f{position:absolute;inset:0;border-radius:10px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}',
-    '.bst-dos{display:flex;align-items:center;justify-content:center;border:2px solid #c79a4b;background:linear-gradient(160deg,#6e161d,#2b060c);box-shadow:0 14px 26px rgba(0,0,0,.5)}',
-    '.bst-dos::before{content:"";position:absolute;inset:9px;border:1px solid rgba(199,154,75,.4);border-radius:6px}',
-    '.bst-dos b{font:500 clamp(40px,7vw,64px)/1 Inter,Arial,sans-serif;color:#c79a4b}',
-    '.bst-recto{transform:rotateY(180deg);background:#0d0b16;box-shadow:0 0 0 2px var(--rc),0 0 30px color-mix(in srgb,var(--rc) 55%,transparent),0 16px 28px rgba(0,0,0,.5)}',
+    '.bst-f{position:absolute;inset:0;border-radius:6px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}',
+    '.bst-dos{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#6e161d 0 5px,#7b1a22 5px 10px);box-shadow:0 22px 34px rgba(0,0,0,.55)}',
+    '.bst-dos::before{content:"";position:absolute;inset:6px;border:1px solid rgba(232,181,78,.35)}',
+    '.bst-dos b{display:flex;width:42%;aspect-ratio:1;border:2px solid #e8b54e;border-radius:50%;align-items:center;justify-content:center;color:#e8b54e;font-family:var(--display);font-size:clamp(20px,3vw,30px);font-weight:400;background:#16121c}',
+    '.bst-recto{transform:rotateY(180deg);background:#0d0b16;box-shadow:0 0 0 var(--rw,0) var(--rc),0 0 var(--rg,0) color-mix(in srgb,var(--rc) 60%,transparent),0 22px 34px rgba(0,0,0,.55)}',
     '.bst-recto img{display:block;width:100%;height:100%;object-fit:cover}',
-    '.bst-recto .ac-card{position:absolute;inset:0;aspect-ratio:auto;cursor:default;border-radius:10px;box-shadow:none}.bst-recto .ac-card:hover{transform:none}',
+    '.bst-recto .ac-card{position:absolute;inset:0;aspect-ratio:auto;cursor:default;border-radius:6px;box-shadow:none}.bst-recto .ac-card:hover{transform:none}',
     '.bst-recto .bst-nf{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;font:700 15px Inter,sans-serif;color:#fff;text-align:center}',
-    '.bst-cap{margin-top:12px;min-height:66px;opacity:0;transform:translateY(6px);transition:opacity .4s .35s,transform .4s .35s}',
-    '.bst-c.bst-vu .bst-cap{opacity:1;transform:none}',
-    '.bst-r{display:block;font:700 13px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--rc)}',
-    '.bst-nm{display:block;font-size:14px;color:#fff;margin-top:2px}',
-    '.bst-st{display:inline-block;margin-top:6px;font:700 12px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:3px 9px;background:rgba(255,255,255,.1);color:#ded5c2}',
-    '.bst-st.bst-new{background:#ffd070;color:#17181a}',
-    '.bst-x{display:block;margin-top:5px;font-size:12.5px;color:#ded5c2;line-height:1.4}',
-    '.bst-out{text-align:center;padding:50px 0}.bst-out p{color:var(--muted);max-width:52ch;margin:0 auto 20px}.bst-out h1{margin:6px 0 14px;font:800 clamp(30px,5vw,44px)/1.08 \'Archivo\',sans-serif;text-transform:uppercase}',
+    '.bst-cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #34363c;font-size:13px;opacity:0;transition:opacity .4s .35s}',
+    '.bst-c.bst-vu .bst-cap{opacity:1;border-top-color:var(--rcap,#34363c)}',
+    '.bst-cap .l{min-width:0}.bst-cap .nb{font-family:' + MONO + '}.bst-cap .rr{color:var(--rc)}',
+    '.bst-cap .st{font-family:' + MONO + ';font-size:12px;color:#8d8a83;white-space:nowrap}.bst-cap .st.new{color:#e2b866}',
+    '.bst-sub{margin:4px 0 0;font-size:12px;line-height:1.4;color:#b7b3aa;text-align:left;opacity:0;transition:opacity .4s .35s}.bst-c.bst-vu .bst-sub{opacity:1}',
+    '.bst-acts{display:flex;flex-wrap:wrap;justify-content:center}.bst-acts[hidden]{display:none}',
+    '.bst-pied{margin:0;font-family:' + MONO + ';font-size:12px;color:#8d8a83;text-align:center}.bst-pied[hidden]{display:none}',
+    /* visiteur */
+    '.bst-out{text-align:center;padding:50px 20px}.bst-out p{color:var(--muted);max-width:52ch;margin:0 auto 20px}.bst-out h1{margin:6px 0 14px;font:400 clamp(30px,5vw,44px)/1.08 var(--display);text-transform:uppercase}',
     '.bst-mini{display:flex;justify-content:center;gap:14px;margin:0 auto 26px;max-width:520px}.bst-mini svg{width:23%;height:auto;filter:drop-shadow(0 10px 16px rgba(0,0,0,.45))}',
     '@keyframes bstShake{0%,100%{transform:rotate(0) translateY(0)}20%{transform:rotate(-3deg) translateY(-2px)}50%{transform:rotate(2.5deg) translateY(1px)}80%{transform:rotate(-2deg) translateY(-1px)}}',
-    '@media (prefers-reduced-motion:reduce){.bst-pack.bst-shake svg{animation:none}.bst-in{transition:none}.bst-cap{transition:none}}',
-    '@media (max-width:680px){.bst-stage{padding:22px 16px;gap:18px}.bst-top{align-items:stretch}.bst-sep{display:none}.bst-pack{flex-basis:150px}.bst-pack svg{max-width:150px}.bst-cards{gap:16px 12px}.bst-nm{font-size:13px}.bst-odds{grid-template-columns:1fr}.bst-odds li{border-right:0!important;border-bottom:1px solid rgba(255,255,255,.08)!important}.bst-odds li:last-child{border-bottom:0!important}}'
+    '@media (prefers-reduced-motion:reduce){.bst-pack.bst-shake svg{animation:none}.bst-in{transition:none}.bst-cap,.bst-sub{transition:none}}',
+    '@media (max-width:760px){.bst-w{padding:0 16px}.bst-list{flex:1 1 100%;border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;padding:0}.bst-it{min-height:64px;padding:10px 14px;border-bottom:0}.bst-it .mk{display:none}.bst-stage{padding:18px 16px}.bst-pack{padding:10px}.bst-pack svg{width:200px}.bst-info{padding:0}.bst-cards{gap:18px 14px}}'
   ].join('\n');
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var ET = null, sel = 's2', msg = '', occupe = false, RES = null, vu = 0, indispo = false, ARC = null, charge = 0, timers = [];
 
-  // ---- le paquet (dessin) ----
+  // ---- le paquet (même dessin que la maquette) ----
   var ZIG = (function () { var a = 'M0 12', i; for (i = 0; i < 15; i++) a += ' L' + (10 + i * 20) + ' 0 L' + (20 + i * 20) + ' 12'; a += ' L300 448'; for (i = 14; i >= 0; i--) a += ' L' + (10 + i * 20) + ' 460 L' + (i * 20) + ' 448'; return a + ' Z'; })();
   function paquet(id, taille) {
     var t = LOTS[id], u = 'bst' + id + (taille || '');
     return '<svg viewBox="0 0 300 460" role="img" aria-label="Booster ' + esc(t.nom) + '"><defs>' +
       '<linearGradient id="' + u + 'f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + t.fa + '"/><stop offset=".42" stop-color="' + t.fb + '"/><stop offset=".66" stop-color="' + t.fc + '"/><stop offset="1" stop-color="' + t.fd + '"/></linearGradient>' +
-      '<linearGradient id="' + u + 's" x1="0" y1="0" x2="1" y2="0"><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".48" stop-color="#fff" stop-opacity=".42"/><stop offset=".56" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' +
+      '<linearGradient id="' + u + 's" x1="0" y1="0" x2="1" y2="0"><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".48" stop-color="#fff" stop-opacity=".45"/><stop offset=".56" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' +
       '<path d="' + ZIG + '" fill="url(#' + u + 'f)"/>' +
       '<rect x="0" y="12" width="300" height="20" fill="' + t.cr + '" opacity=".9"/><rect x="0" y="428" width="300" height="20" fill="' + t.cr + '" opacity=".9"/>' +
+      '<line x1="12" y1="62" x2="288" y2="62" stroke="' + t.ink + '" stroke-width="1.5" stroke-dasharray="5 5" opacity=".5"/>' +
+      '<text x="150" y="52" text-anchor="middle" font-family="Inter,Arial" font-size="11" font-weight="600" letter-spacing="4" fill="' + t.ink + '" opacity=".8">◂ OUVRIR ICI ▸</text>' +
       '<text x="150" y="98" text-anchor="middle" font-family="Inter,Arial" font-size="15" font-weight="600" letter-spacing="6" fill="' + t.ink + '">3 CARTES</text>' +
-      '<circle cx="150" cy="222" r="78" fill="none" stroke="' + t.ink + '" stroke-width="2" stroke-dasharray="3 8"/><circle cx="150" cy="222" r="62" fill="#0c0d0f" stroke="' + t.ink + '" stroke-width="5"/>' +
-      '<text x="150" y="250" text-anchor="middle" font-family="\'Archivo Black\',Arial" font-size="80" fill="' + t.ink + '">?</text>' +
+      '<circle cx="150" cy="220" r="78" fill="none" stroke="' + t.e1 + '" stroke-width="2" stroke-dasharray="3 8"/><circle cx="150" cy="220" r="62" fill="#0c0d0f" stroke="' + t.e1 + '" stroke-width="5"/>' +
+      '<text x="150" y="250" text-anchor="middle" font-family="\'Archivo Black\',Arial" font-size="80" fill="' + t.e1 + '">?</text>' +
       '<text x="150" y="350" text-anchor="middle" font-family="\'Archivo Black\',Arial" font-size="30" letter-spacing="5" fill="' + t.ink + '">LECLUBI</text>' +
       '<text x="150" y="378" text-anchor="middle" font-family="Inter,Arial" font-size="13" font-weight="600" letter-spacing="5" fill="' + t.ink + '">' + t.court + '</text>' +
       '<rect x="0" y="0" width="300" height="460" fill="url(#' + u + 's)" opacity=".7"/></svg>';
   }
+  function vignette(id) { var t = LOTS[id]; return '<span class="bst-th" style="background:linear-gradient(160deg,' + t.fa + ',' + t.fb + ' 45%,' + t.fc + ')"></span>'; }
 
-  // ---- ce que le viewer possède déjà (lu dans les données du site, les mêmes que la page Collection) ----
+  // ---- ce que le viewer possède déjà (les mêmes données que la page Collection) ----
   function monNom() {
     var m = connecte(); if (!m || !window.COLLECTIONS) return null;
     var l = String(m.login || '').toLowerCase(), p = String(m.pseudo || '').toLowerCase(), ks = Object.keys(window.COLLECTIONS);
@@ -153,86 +155,98 @@
   }
 
   // ---- affichage ----
-  function ligne(col, nom, val) { return '<li><span><i style="background:' + col + '"></i>' + nom + '</span><b>' + val + '</b></li>'; }
   function pc(x) { return String(x).replace('.', ',') + ' %'; }
+  function ligne(col, nom, val) { return '<div class="bst-row"><span><i style="color:' + col + '">◆</i>' + nom + '</span><b>' + val + '</b></div>'; }
   function chances(id) {
-    if (id === 'arcade') return '<ul class="bst-odds">' + ligne(RCOL.l, 'Tirage', 'comme à la Pioche') + ligne('#f4d98a', 'Un double', '+50 pts') + (ET.tarot > 0 ? ligne(RCOL.tarot, 'Tarot', pc(ET.tarot) + ' par carte') : '') + '</ul>';
-    var c = ET.chances;
-    return '<ul class="bst-odds">' + ligne(RCOL.commune, 'Commune', pc(c.commune)) + ligne(RCOL.peucommune, 'Peu commune', pc(c.peucommune)) + ligne(RCOL.rare, 'Rare', pc(c.rare)) + ligne(RCOL.legendaire, 'Légendaire', pc(c.legendaire)) + ligne(RCOL.speciale, 'Spéciale', pc(c.speciale)) +
-      (ET.tarot > 0 ? ligne(RCOL.tarot, 'Tarot', pc(ET.tarot) + ' par carte') : '') + '</ul>';
+    var p = progression(id), h = '<div class="bst-odds"><div class="bst-row p"><span>Ta progression</span><b>' + p.n + '/' + p.tot + '</b></div>';
+    if (id === 'arcade') h += ligne(RCOL.c, 'Commune', '≈ 74 %') + ligne(RCOL.u, 'Peu commune', '≈ 20 %') + ligne(RCOL.r, 'Rare', '≈ 5 %') + ligne(RCOL.l, 'Légendaire', '≈ 0,6 %') + ligne('#e2b866', 'Un double', '+50 pts');
+    else { var c = ET.chances; h += ligne(RCOL.commune, 'Commune', pc(c.commune)) + ligne(RCOL.peucommune, 'Peu commune', pc(c.peucommune)) + ligne(RCOL.rare, 'Rare', pc(c.rare)) + ligne(RCOL.legendaire, 'Légendaire', pc(c.legendaire)) + ligne(RCOL.speciale, 'Spéciale', pc(c.speciale)); }
+    if (ET.tarot > 0) h += ligne(RCOL.tarot, 'Bonus Tarot', pc(ET.tarot));
+    return h + '</div>';
   }
   function bouton() {
-    if (!ET.ouvert) return '<button type="button" class="bst-b" disabled>Bientôt disponible</button>';
-    if (ET.solde < ET.prix) return '<button type="button" class="bst-b" disabled>Ouvrir le booster <small>' + n(ET.prix) + ' pts</small></button><span class="bst-h">Il te manque ' + n(ET.prix - ET.solde) + ' pts. <a href="#jeudujour">Jouer au Jeu du jour</a></span>';
-    return '<button type="button" class="bst-b" id="bstgo"' + (occupe ? ' disabled' : '') + '>Ouvrir le booster <small>' + n(ET.prix) + ' pts</small></button>';
+    if (occupe) return '<button type="button" class="bst-go" disabled><span>Ouverture…</span><span>' + n(ET.prix) + '</span></button>';
+    if (!ET.ouvert) return '<button type="button" class="bst-go" disabled><span>Bientôt disponible</span><span>' + n(ET.prix) + '</span></button>';
+    return '<button type="button" class="bst-go" id="bstgo"' + (ET.solde < ET.prix ? ' disabled' : '') + '><span>Ouvrir le booster</span><span>' + n(ET.prix) + '</span></button>';
   }
+  function liste() {
+    return '<aside class="bst-list" aria-label="Boosters disponibles">' + ORDRE.map(function (id) {
+      var p = progression(id);
+      return '<button type="button" class="bst-it" data-lot="' + id + '" aria-pressed="' + (sel === id && !RES) + '"' + (occupe ? ' disabled' : '') + '>' + vignette(id) +
+        '<span class="tx"><span class="nm">' + esc(LOTS[id].nom) + '</span><span class="sb">' + p.n + '/' + p.tot + ' · ' + n(ET.prix) + ' PTS</span></span><span class="mk">◆</span></button>';
+    }).join('') + '</aside>';
+  }
+  function glow(id) { var c = LOTS[id].glow; return '--glow66:' + c + '66;--glow33:' + c + '33'; }
   function scene() {
-    var t = LOTS[sel], p = progression(sel), pct = p.tot ? Math.round(100 * p.n / p.tot) : 0;
-    return '<section class="bst-stage" style="--bg1:' + t.glow + '" aria-label="Booster ' + esc(t.nom) + '">' +
+    var t = LOTS[sel];
+    return '<section class="bst-stage" style="' + glow(sel) + '" aria-label="Booster ' + esc(t.nom) + '">' +
       '<div class="bst-pack' + (occupe ? ' bst-shake' : '') + '">' + paquet(sel) + '</div>' +
-      '<div class="bst-info"><div><div class="bst-k">Booster · ' + ET.taille + ' cartes</div><h2>' + esc(t.nom) + '</h2></div>' +
-      '<p>' + t.txt + (sel === 'arcade' ? '' : ' Mêmes chances qu’en live : chaque carte est tirée au hasard, un doublon est possible.') + '</p>' +
-      '<div class="bst-prog"><span>Ta collection</span><span class="bst-jauge"><i style="width:' + pct + '%"></i></span><b>' + p.n + ' / ' + p.tot + '</b></div>' +
-      '<div class="bst-cta">' + (occupe ? '<button type="button" class="bst-b" disabled>Ouverture…</button>' : bouton()) + '</div>' +
-      chances(sel) + '</div></section>';
+      '<div class="bst-info"><div><p class="bst-k">Gros booster · ' + ET.taille + ' cartes</p><h1>' + esc(t.nom) + '</h1></div>' +
+      chances(sel) + bouton() +
+      (msg ? '<p class="bst-msg" aria-live="polite">' + esc(msg) + '</p>' : '') +
+      '<p class="bst-note">Solde : <span class="m">' + n(ET.solde) + '</span> pts (les points de la boutique' + (ET.solde < ET.prix ? ', il t’en manque ' + n(ET.prix - ET.solde) + ' : <a href="#jeudujour">joue au Jeu du jour</a>' : '') + '). ' +
+        (sel === 'arcade' ? t.txt + ' ' : 'Les cartes comptent comme en live : doublons, roue, ClubiGold. ') + (ET.tarot > 0 ? 'Une carte Tarot peut tomber en bonus.' : '') + '</p></div></section>';
   }
-  function carteHtml(c, i) {
-    var cls = 'bst-c' + (c.r === 'tarot' ? ' bst-tarot' : c.arcade ? ' bst-arc' : ''), face, nom = '', etat, extra = '';
+  function carteHtml(c, i, top) {
+    var cls = 'bst-c' + (c.r === 'tarot' ? ' bst-tarot' : c.arcade ? ' bst-arc' : '') + (top ? ' top' : '') + (i < vu ? ' bst-vu' : ''), face, num, etat, sub = '';
+    var fort = RANG[c.r] >= 1, tresFort = RANG[c.r] >= 2;
     if (c.arcade) {
       var a = ARC && ARC.cartes.filter(function (x) { return x.id === c.id; })[0];
       face = a ? '<div class="ac-card r-' + a.r + '"><span class="ac-n">' + RNOM[a.r].toUpperCase() + '</span>' + a.svg + '<div class="ac-pl"><b>' + esc(a.nom) + '</b><small>' + esc(a.type) + ' · ' + esc(a.theme) + '</small></div></div>' : '<div class="bst-nf">' + esc(c.id) + '</div>';
-      nom = a ? a.nom : c.id;
-      etat = c.neuve ? '<span class="bst-st bst-new">Nouvelle carte</span>' : '<span class="bst-st">Double</span>';
-      if (c.pts) extra = '+' + c.pts + ' points pour la boutique';
+      num = a ? esc(a.nom) : esc(c.id);
+      etat = c.neuve ? '<span class="st new">NOUVELLE</span>' : '<span class="st">DOUBLE · +' + (c.pts || 50) + '</span>';
     } else if (c.r === 'tarot') {
       var k = parseInt(c.id.split('-')[1], 10);
       face = '<img src="cartes/' + c.id + '-' + (c.deja >= 1 ? 'ravivee' : 'effacee') + '.png" alt="" onerror="this.outerHTML=\'<div class=&quot;bst-nf&quot;>Tarot</div>\'">';
-      nom = nomTarot(k);
-      etat = c.deja >= 1 ? '<span class="bst-st bst-new">' + (c.deja === 1 ? 'Dieu ravivé !' : 'Exemplaire en plus') + '</span>' : '<span class="bst-st bst-new">Dieu découvert</span>';
-      extra = c.deja >= 1 ? 'Tape !tarot dans le chat pendant un live pour ta récompense.' : 'Effacée pour l’instant : tire-la une deuxième fois pour la raviver.';
+      num = esc(nomTarot(k));
+      etat = c.deja >= 1 ? '<span class="st new">' + (c.deja === 1 ? 'RAVIVÉE' : 'EN PLUS') + '</span>' : '<span class="st new">DÉCOUVERTE</span>';
+      sub = c.deja >= 1 ? 'Tape !tarot dans le chat pendant un live pour ta récompense.' : 'Effacée pour l’instant : tire-la une deuxième fois pour la raviver.';
     } else {
       face = '<img src="cartes/' + c.id + '.png" alt="" onerror="this.outerHTML=\'<div class=&quot;bst-nf&quot;>' + esc(c.id) + '</div>\'">';
-      nom = (LOTS[saison(c.id)] ? LOTS[saison(c.id)].nom : '') + ' · n° ' + c.id.split('-').pop();
-      etat = c.neuve ? '<span class="bst-st bst-new">Nouvelle carte</span>' : '<span class="bst-st">Doublon · tu en as ' + c.total + '</span>';
+      var nn = c.id.split('-').pop(); num = '<span class="nb">' + (nn.length < 2 ? '0' : '') + nn + '</span>';
+      etat = c.neuve ? '<span class="st new">NOUVELLE</span>' : '<span class="st">DOUBLON ×' + c.total + '</span>';
     }
-    return '<div class="' + cls + (i < vu ? ' bst-vu' : '') + '" data-i="' + i + '" style="--rc:' + RCOL[c.r] + '"><button type="button" class="bst-fl" data-nom="' + esc(RNOM[c.r] + ' : ' + nom) + '" aria-label="' + (i < vu ? esc(RNOM[c.r] + ' : ' + nom) : 'Carte ' + (i + 1) + ', face cachée : cliquer pour la retourner') + '"><span class="bst-in"><span class="bst-f bst-dos"><b>?</b></span><span class="bst-f bst-recto">' + face + '</span></span></button>' +
-      '<div class="bst-cap"><span class="bst-r">' + RNOM[c.r] + '</span><span class="bst-nm">' + esc(nom) + '</span>' + etat + (extra ? '<span class="bst-x">' + extra + '</span>' : '') + '</div></div>';
+    var nomLong = c.arcade ? '' : c.r === 'tarot' ? '' : (LOTS[saison(c.id)] ? LOTS[saison(c.id)].nom + ', carte ' + c.id.split('-').pop() : c.id);
+    var st = '--rc:' + RCOL[c.r] + ';--rcap:' + (fort ? RCOL[c.r] : '#34363c') + ';--rw:' + (tresFort ? '2px' : fort ? '1px' : '0') + ';--rg:' + (tresFort ? '54px' : fort ? '34px' : '0');
+    return '<figure class="' + cls + '" data-i="' + i + '" style="' + st + '"><button type="button" class="bst-fl" data-nom="' + esc(RNOM[c.r] + ' : ' + (nomLong || num.replace(/<[^>]+>/g, ''))) + '" aria-label="' + (i < vu ? esc(RNOM[c.r] + ' : ' + (nomLong || num.replace(/<[^>]+>/g, ''))) : 'Carte ' + (i + 1) + ', face cachée : cliquer pour la retourner') + '">' +
+      '<span class="bst-in"><span class="bst-f bst-dos"><b>?</b></span><span class="bst-f bst-recto">' + face + '</span></span></button>' +
+      '<figcaption class="bst-cap"><span class="l">' + num + ' <span class="rr">' + RNOM[c.r] + '</span></span>' + etat + '</figcaption>' + (sub ? '<p class="bst-sub">' + sub + '</p>' : '') + '</figure>';
   }
   function titreRes() {
     var neuves = RES.cartes.filter(function (c) { return c.neuve || (c.r === 'tarot' && c.deja === 0); }).length;
-    return vu < RES.cartes.length ? 'Retourne tes cartes' : neuves ? neuves + ' nouvelle' + (neuves > 1 ? 's' : '') + ' carte' + (neuves > 1 ? 's' : '') : 'Que des doublons cette fois';
+    return vu < RES.cartes.length ? 'Retourne tes cartes' : neuves ? neuves + ' nouvelle' + (neuves > 1 ? 's' : '') + ' carte' + (neuves > 1 ? 's' : '') : 'Que des doublons';
   }
   function resultat() {
-    var t = LOTS[RES.lot], fini = vu >= RES.cartes.length;
-    return '<section class="bst-stage" style="--bg1:' + t.glow + '" aria-label="Cartes du booster"><div class="bst-res"><div><div class="bst-k">Booster ' + esc(t.nom) + ' · ouvert</div><h2 id="bsttitre" aria-live="polite">' + titreRes() + '</h2></div>' +
-      '<div class="bst-cards">' + RES.cartes.map(carteHtml).join('') + '</div>' +
-      '<div class="bst-cta" id="bstfin" style="justify-content:center"' + (fini ? '' : ' hidden') + '>' +
-        (ET.ouvert && ET.solde >= ET.prix ? '<button type="button" class="bst-b" id="bstencore">Ouvrir un autre <small>' + n(ET.prix) + ' pts</small></button>' : '') +
-        '<a class="bst-b bst-g" href="' + (RES.lot === 'arcade' ? '#arcade' : '#collection') + '">Voir ma collection</a><button type="button" class="bst-b bst-g" id="bstretour">Choisir un autre booster</button></div>' +
-      (RES.pts ? '<p id="bstpts" style="margin:0;font-size:14px;color:#ded5c2"' + (fini ? '' : ' hidden') + '>+' + RES.pts + ' points pour la boutique grâce à tes doubles.</p>' : '') + '</div></section>';
+    var t = LOTS[RES.lot], fini = vu >= RES.cartes.length, k = RES.cartes.length - 1, peut = ET.ouvert && ET.solde >= ET.prix;
+    return '<section class="bst-stage" style="' + glow(RES.lot) + '" aria-label="Cartes du booster"><div class="bst-res">' +
+      '<div class="hd"><p class="bst-k">Booster ' + esc(t.nom) + ' · ouvert</p><h2 id="bsttitre" aria-live="polite">' + titreRes() + '</h2></div>' +
+      '<div class="bst-cards">' + RES.cartes.map(function (c, i) { return carteHtml(c, i, i === k && RANG[c.r] >= 2); }).join('') + '</div>' +
+      '<div class="bst-acts" id="bstfin"' + (fini ? '' : ' hidden') + '>' +
+        (peut ? '<button type="button" class="bst-go sm" id="bstencore"><span>Ouvrir un autre</span><span>' + n(ET.prix) + '</span></button>' : '') +
+        '<a class="bst-out2" href="' + (RES.lot === 'arcade' ? '#arcade' : '#collection') + '">Voir ma collection</a>' +
+        '<button type="button" class="bst-out2" id="bstretour">Autre booster</button></div>' +
+      '<p class="bst-pied" id="bstpied"' + (fini ? '' : ' hidden') + '>SOLDE ' + n(ET.solde) + ' PTS' + (peut ? '' : ' · ENCORE ' + n(ET.prix - ET.solde) + ' POUR LE PROCHAIN') + (RES.pts ? ' · +' + RES.pts + ' PTS GRÂCE AUX DOUBLES' : '') + '</p>' +
+      '</div></section>';
+  }
+  function entete() {
+    return '<div class="bst-head"><div class="cl-sw"><a href="#collection">Les cartes</a><a href="#boosters" aria-current="page">Boosters</a><a href="#collectionneurs">Collectionneurs</a></div>' +
+      (ET ? '<span class="bst-sol">' + n(ET.solde) + ' PTS</span>' : '') + '</div>';
   }
   function rendre() {
     var el = g('bst'); if (!el) return;
     var c = C();
-    if (!c || c.etat() === 'init') { el.innerHTML = '<div class="bst-out"><p>Chargement…</p></div>'; return; }
+    if (!c || c.etat() === 'init') { el.innerHTML = entete() + '<div class="bst-out"><p>Chargement…</p></div>'; return; }
     var mini = '<div class="bst-mini" aria-hidden="true">' + ORDRE.map(function (id) { return paquet(id, 'm'); }).join('') + '</div>';
     if (!connecte()) {
-      el.innerHTML = '<div class="bst-out"><div class="bst-eye">Cartes à collectionner</div><h1>Boosters</h1>' + mini + '<p>Ouvre des boosters de 3 cartes avec les points gagnés au Jeu du jour : Saison 1, Halloween, Saison 2 et Arcade. Connecte-toi avec ton compte Twitch pour commencer.</p><button type="button" class="btn big" id="bstlog">Se connecter avec Twitch</button></div>';
+      el.innerHTML = entete() + '<div class="bst-out"><h1>Boosters</h1>' + mini + '<p>Ouvre des boosters de 3 cartes avec les points gagnés au Jeu du jour : Saison 1, Halloween, Saison 2 et Arcade. Connecte-toi avec ton compte Twitch pour commencer.</p><button type="button" class="btn big" id="bstlog">Se connecter avec Twitch</button></div>';
       var b = g('bstlog'); if (b) b.onclick = function () { var l = g('login'); if (l) l.click(); }; return;
     }
-    if (!ET) { el.innerHTML = '<div class="bst-out"><div class="bst-eye">Cartes à collectionner</div><h1>Boosters</h1>' + mini + '<p>' + esc(msg || (indispo ? 'Les boosters arrivent bientôt. Reviens dans un petit moment !' : 'Chargement des boosters…')) + '</p></div>'; return; }
-    var h = [];
-    h.push('<div class="bst-top"><div><div class="bst-eye">Cartes à collectionner</div><h1>Boosters</h1><p class="bst-lead">Dépense tes points de la boutique pour ouvrir des boosters de ' + ET.taille + ' cartes, comme pendant les lives.</p></div>' +
-      '<div class="bst-bal"><div><small>Ton solde</small><b>' + n(ET.solde) + ' pts</b></div><div class="bst-sep"></div><p>Un booster : <b style="font:600 13px Inter,sans-serif;color:var(--text)">' + n(ET.prix) + ' pts</b><br>Les points se gagnent au <a href="#jeudujour">Jeu du jour</a>.</p></div></div>');
-    if (!RES) h.push('<div class="bst-tabs" role="tablist" aria-label="Choix du booster">' + ORDRE.map(function (id) { var p = progression(id); return '<button type="button" role="tab" data-lot="' + id + '" aria-selected="' + (sel === id) + '"' + (occupe ? ' disabled' : '') + '><i style="background:linear-gradient(160deg,' + LOTS[id].fa + ',' + LOTS[id].fb + ' 45%,' + LOTS[id].fc + ')"></i>' + esc(LOTS[id].nom) + ' <small>' + p.n + '/' + p.tot + '</small></button>'; }).join('') + '</div>');
-    h.push('<p class="bst-msg" aria-live="polite">' + esc(msg) + '</p>');
-    h.push(RES ? resultat() : scene());
-    h.push('<p class="bst-note">Les cartes des boosters comptent comme celles gagnées en live : collection, doublons, <b>!roue</b>, <b>!gold</b> et lignes complètes. ' + (ET.tarot > 0 ? 'Les <b>Dieux Oubliés</b> (Tarot) ne s’achètent pas, mais chaque carte d’un booster a ' + pc(ET.tarot) + ' de chance d’en être un. ' : '') + 'Il peut falloir quelques minutes pour que le chat du live voie une nouvelle carte.</p>');
-    el.innerHTML = h.join('');
-    el.querySelectorAll('[data-lot]').forEach(function (b) { b.onclick = function () { if (occupe) return; sel = b.dataset.lot; msg = ''; rendre(); }; });
+    if (!ET) { el.innerHTML = entete() + '<div class="bst-out"><h1>Boosters</h1>' + mini + '<p>' + esc(msg || (indispo ? 'Les boosters arrivent bientôt. Reviens dans un petit moment !' : 'Chargement des boosters…')) + '</p></div>'; return; }
+    el.innerHTML = entete() + '<div class="bst-lay">' + liste() + (RES ? resultat() : scene()) + '</div>';
+    el.querySelectorAll('[data-lot]').forEach(function (b) { b.onclick = function () { if (occupe) return; stop(); RES = null; vu = 0; sel = b.dataset.lot; msg = ''; rendre(); }; });
     var go = g('bstgo'); if (go) go.onclick = ouvrir;
     var en = g('bstencore'); if (en) en.onclick = function () { RES = null; vu = 0; rendre(); ouvrir(); };
-    var re = g('bstretour'); if (re) re.onclick = function () { RES = null; vu = 0; msg = ''; rendre(); };
+    var re = g('bstretour'); if (re) re.onclick = function () { stop(); RES = null; vu = 0; msg = ''; rendre(); };
     el.querySelectorAll('.bst-c').forEach(function (d) { d.querySelector('.bst-fl').onclick = function () { var i = +d.dataset.i; if (i >= vu) { stop(); retourner(i + 1); suite(); } }; });
   }
   function stop() { timers.forEach(clearTimeout); timers = []; }
@@ -242,7 +256,7 @@
     var el = g('bst'); if (!el) return;
     el.querySelectorAll('.bst-c').forEach(function (d) { if (+d.dataset.i < vu && !d.classList.contains('bst-vu')) { d.classList.add('bst-vu'); var b = d.querySelector('.bst-fl'); b.setAttribute('aria-label', b.getAttribute('data-nom')); } });
     var t = g('bsttitre'); if (t) t.textContent = titreRes();
-    if (vu >= RES.cartes.length) { var f = g('bstfin'); if (f) f.hidden = false; var p = g('bstpts'); if (p) p.hidden = false; cadrer(); }
+    if (vu >= RES.cartes.length) { var f = g('bstfin'); if (f) f.hidden = false; var p = g('bstpied'); if (p) p.hidden = false; cadrer(); }
   }
   // les cartes et les boutons doivent tenir à l'écran : on fait défiler la page si besoin
   function cadrer() {
@@ -265,14 +279,13 @@
             var k = dans[c.id] || 0; dans[c.id] = k + 1;
             c.deja = Math.max(c.avant || 0, obtenues(c.id) + k);                 // exemplaires obtenus avant cette carte
             c.neuve = !(possede(c.id) || c.deja > 0);
-            c.total = monNom() ? exemplaires(c.id) + k + 1 : (c.avant || 0) + 1;                // exemplaires en main après cette carte
+            c.total = monNom() ? exemplaires(c.id) + k + 1 : (c.avant || 0) + 1;  // exemplaires en main après cette carte
           });
           ET.solde = d.solde; if (d.arcade) ET.arcade = d.arcade; sync();
           RES = {lot: lot, cartes: d.cartes, pts: d.pts || 0}; vu = 0;
-          rendre(); suite();
-          cadrer();
+          rendre(); suite(); cadrer();
           // la collection du site est relue (le serveur vient d'y écrire les cartes)
-          setTimeout(function () { try { if (lot !== 'arcade' || d.cartes.some(function (c) { return !c.arcade; })) { if (window.loadSheet) window.loadSheet(); } if (window.lcArcadeMaj) window.lcArcadeMaj(); } catch (e) {} }, 1500);
+          setTimeout(function () { try { if (d.cartes.some(function (c) { return !c.arcade; }) && window.loadSheet) window.loadSheet(); if (window.lcArcadeMaj) window.lcArcadeMaj(); } catch (e) {} }, 1500);
         } else {
           var e = r.d && r.d.erreur; msg = ERR[r.status === 401 ? 'session' : e] || 'Ouverture impossible pour le moment.';
           if (e === 'solde' && r.d.solde != null) { ET.solde = r.d.solde; sync(); }
