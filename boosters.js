@@ -40,9 +40,15 @@
     '.bst-it .mk{font-size:10px;color:transparent}.bst-it[aria-pressed=true] .mk{color:var(--accent)}',
     '.bst-stage{flex:999 1 640px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 56px;padding:24px 28px;color:#ece8df;scroll-margin-top:84px;' +
       'background:radial-gradient(ellipse at 32% 45%,var(--glow66) 0%,transparent 50%),radial-gradient(ellipse at 85% 75%,var(--glow33) 0%,transparent 55%),#121315}',
-    '.bst-pack{flex:1 1 300px;display:flex;justify-content:center;align-items:center;padding:30px 10px}',
-    '.bst-pack svg{display:block;width:320px;max-width:100%;height:auto;filter:drop-shadow(0 34px 44px rgba(0,0,0,.6))}',
-    '.bst-pack.bst-shake svg{animation:bstShake .5s ease-in-out infinite}',
+    '.bst-pack{flex:1 1 340px;max-width:480px;min-width:0;padding:10px 0}',
+    '.bst-pack.big{flex:none;width:100%;max-width:820px;margin:0 auto;padding:0}',
+    '#bstpk>div{width:100%}',
+    '.bst-son{align-self:flex-start;border:0;background:transparent;color:#8d8a83;font:500 12px ' + "'JetBrains Mono',ui-monospace,monospace" + ';cursor:pointer;padding:4px 0}.bst-son:hover{color:#ece8df}',
+    '.bst-astuce{margin:-6px 0 0;font-size:12px;color:#8d8a83}',
+    '.bst-caps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;max-width:700px;margin:0 auto;padding:0 2%}',
+    '.bst-caps .bst-cap{flex-wrap:wrap;row-gap:2px}',
+    '.bst-caps .bst-fl{display:none}.bst-caps .bst-cap{margin-top:0}',
+    '.bst-caps .bst-c{width:auto}.bst-caps .bst-c.bst-vu .bst-cap,.bst-caps .bst-c.bst-vu .bst-sub{opacity:1}',
     '.bst-info{flex:1 1 320px;max-width:440px;display:flex;flex-direction:column;gap:22px;padding:10px 10px 10px 0}',
     '.bst-k{margin:0;font-family:' + MONO + ';font-size:12px;letter-spacing:.04em;color:#d8d3c8;text-transform:uppercase}',
     '.bst-info h1{margin:6px 0 0;font-family:var(--display);font-weight:400;font-size:clamp(36px,5vw,54px);line-height:1;text-transform:uppercase;color:#fff}',
@@ -61,7 +67,7 @@
     '.bst-note{margin:0;font-size:13px;line-height:1.55;color:#c9c4b9}.bst-note .m{font-family:' + MONO + ';color:#e2b866}.bst-note a{color:#e2b866}',
     '.bst-msg{margin:0;font-size:13px;color:#ffd070;min-height:0}',
     /* ouverture */
-    '.bst-res{flex:1 1 100%;display:flex;flex-direction:column;align-items:center;gap:34px;padding:20px 0}',
+    '.bst-res{flex:1 1 100%;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 0 20px}',
     '.bst-res .hd{text-align:center}',
     '.bst-res h2{margin:8px 0 0;font-family:var(--display);font-weight:400;font-size:clamp(30px,4vw,42px);line-height:1;text-transform:uppercase;color:#fff}',
     '.bst-cards{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:28px 36px}',
@@ -95,6 +101,17 @@
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var ET = null, sel = 's2', msg = '', occupe = false, RES = null, vu = 0, indispo = false, ARC = null, charge = 0, timers = [];
+  var B3 = null, B3h = null, B3lot = null;
+  function b3() {
+    if (!window.LCB3D) return null;
+    if (!B3) { B3h = document.createElement('div'); B3 = LCB3D.monter(B3h); B3.onClicPaquet = function () { if (!RES && !occupe && ET && ET.ouvert && ET.solde >= ET.prix) ouvrir(); }; }
+    return B3;
+  }
+  function poser(lot, ouverture) {      // place le booster 3D dans la page (il survit aux redessins)
+    var place = g('bstpk'), m = b3(); if (!place || !m) return;
+    place.appendChild(B3h);
+    if (!ouverture && (B3lot !== lot || RES === null && B3lot === '@')) { B3lot = lot; m.lot(lot); }
+  }
 
   // ---- le paquet (même dessin que la maquette) ----
   var ZIG = (function () { var a = 'M0 12', i; for (i = 0; i < 15; i++) a += ' L' + (10 + i * 20) + ' 0 L' + (20 + i * 20) + ' 12'; a += ' L300 448'; for (i = 14; i >= 0; i--) a += ' L' + (10 + i * 20) + ' 460 L' + (i * 20) + ' 448'; return a + ' Z'; })();
@@ -180,14 +197,15 @@
   function scene() {
     var t = LOTS[sel];
     return '<section class="bst-stage" style="' + glow(sel) + '" aria-label="Booster ' + esc(t.nom) + '">' +
-      '<div class="bst-pack' + (occupe ? ' bst-shake' : '') + '">' + paquet(sel) + '</div>' +
+      '<div class="bst-pack" id="bstpk">' + (window.LCB3D ? '' : paquet(sel)) + '</div>' +
       '<div class="bst-info"><div><p class="bst-k">Gros booster · ' + ET.taille + ' cartes</p><h1>' + esc(t.nom) + '</h1></div>' +
-      chances(sel) + bouton() +
+      chances(sel) + bouton() + (window.LCB3D && ET.ouvert && ET.solde >= ET.prix ? '<p class="bst-astuce">Tu peux aussi cliquer sur le paquet.</p>' : '') +
       (msg ? '<p class="bst-msg" aria-live="polite">' + esc(msg) + '</p>' : '') +
       '<p class="bst-note">Solde : <span class="m">' + n(ET.solde) + '</span> pts (les points de la boutique' + (ET.solde < ET.prix ? ', il t’en manque ' + n(ET.prix - ET.solde) + ' : <a href="#jeudujour">joue au Jeu du jour</a>' : '') + '). ' +
-        (sel === 'arcade' ? t.txt + ' ' : 'Les cartes comptent comme en live : doublons, roue, ClubiGold. ') + (ET.tarot > 0 ? 'Une carte Tarot peut tomber en bonus.' : '') + '</p></div></section>';
+        (sel === 'arcade' ? t.txt + ' ' : 'Les cartes comptent comme en live : doublons, roue, ClubiGold. ') + (ET.tarot > 0 ? 'Une carte Tarot peut tomber en bonus.' : '') + '</p>' +
+      (window.LCB3D ? '<button type="button" class="bst-son" id="bstson">' + (B3 && !B3.son() ? 'SON : COUPÉ' : 'SON : ACTIVÉ') + '</button>' : '') + '</div></section>';
   }
-  function carteHtml(c, i, top) {
+  function carteHtml(c, i, top, sansCarte) {
     var cls = 'bst-c' + (c.r === 'tarot' ? ' bst-tarot' : c.arcade ? ' bst-arc' : '') + (top ? ' top' : '') + (i < vu ? ' bst-vu' : ''), face, num, etat, sub = '';
     var fort = RANG[c.r] >= 1, tresFort = RANG[c.r] >= 2;
     if (c.arcade) {
@@ -208,8 +226,8 @@
     }
     var nomLong = c.arcade ? '' : c.r === 'tarot' ? '' : (LOTS[saison(c.id)] ? LOTS[saison(c.id)].nom + ', carte ' + c.id.split('-').pop() : c.id);
     var st = '--rc:' + RCOL[c.r] + ';--rcap:' + (fort ? RCOL[c.r] : '#34363c') + ';--rw:' + (tresFort ? '2px' : fort ? '1px' : '0') + ';--rg:' + (tresFort ? '54px' : fort ? '34px' : '0');
-    return '<figure class="' + cls + '" data-i="' + i + '" style="' + st + '"><button type="button" class="bst-fl" data-nom="' + esc(RNOM[c.r] + ' : ' + (nomLong || num.replace(/<[^>]+>/g, ''))) + '" aria-label="' + (i < vu ? esc(RNOM[c.r] + ' : ' + (nomLong || num.replace(/<[^>]+>/g, ''))) : 'Carte ' + (i + 1) + ', face cachée : cliquer pour la retourner') + '">' +
-      '<span class="bst-in"><span class="bst-f bst-dos"><b>?</b></span><span class="bst-f bst-recto">' + face + '</span></span></button>' +
+    return '<figure class="' + cls + '" data-i="' + i + '" style="' + st + '"><button type="button" class="bst-fl" data-nom="' + esc(RNOM[c.r] + ' : ' + (nomLong || num.replace(/<[^>]+>/g, ''))) + '" aria-label="' + (i < vu ? esc(RNOM[c.r] + ' : ' + (nomLong || num.replace(/<[^>]+>/g, ''))) : 'Carte ' + (i + 1) + ', face cachée : cliquer pour la retourner') + '"' + (sansCarte ? ' hidden' : '') + '>' +
+      (sansCarte ? '' : '<span class="bst-in"><span class="bst-f bst-dos"><b>?</b></span><span class="bst-f bst-recto">' + face + '</span></span>') + '</button>' +
       '<figcaption class="bst-cap"><span class="l">' + num + ' <span class="rr">' + RNOM[c.r] + '</span></span>' + etat + '</figcaption>' + (sub ? '<p class="bst-sub">' + sub + '</p>' : '') + '</figure>';
   }
   function titreRes() {
@@ -220,7 +238,8 @@
     var t = LOTS[RES.lot], fini = vu >= RES.cartes.length, k = RES.cartes.length - 1, peut = ET.ouvert && ET.solde >= ET.prix;
     return '<section class="bst-stage" style="' + glow(RES.lot) + '" aria-label="Cartes du booster"><div class="bst-res">' +
       '<div class="hd"><p class="bst-k">Booster ' + esc(t.nom) + ' · ouvert</p><h2 id="bsttitre" aria-live="polite">' + titreRes() + '</h2></div>' +
-      '<div class="bst-cards">' + RES.cartes.map(function (c, i) { return carteHtml(c, i, i === k && RANG[c.r] >= 2); }).join('') + '</div>' +
+      (B3 ? '<div class="bst-pack big" id="bstpk"></div><div class="bst-caps">' + RES.cartes.map(function (c, i) { return carteHtml(c, i, false, true); }).join('') + '</div>'
+          : '<div class="bst-cards">' + RES.cartes.map(function (c, i) { return carteHtml(c, i, i === k && RANG[c.r] >= 2); }).join('') + '</div>') +
       '<div class="bst-acts" id="bstfin"' + (fini ? '' : ' hidden') + '>' +
         (peut ? '<button type="button" class="bst-go sm" id="bstencore"><span>Ouvrir un autre</span><span>' + n(ET.prix) + '</span></button>' : '') +
         '<a class="bst-out2" href="' + (RES.lot === 'arcade' ? '#arcade' : '#collection') + '">Voir ma collection</a>' +
@@ -243,11 +262,13 @@
     }
     if (!ET) { el.innerHTML = entete() + '<div class="bst-out"><h1>Boosters</h1>' + mini + '<p>' + esc(msg || (indispo ? 'Les boosters arrivent bientôt. Reviens dans un petit moment !' : 'Chargement des boosters…')) + '</p></div>'; return; }
     el.innerHTML = entete() + '<div class="bst-lay">' + liste() + (RES ? resultat() : scene()) + '</div>';
+    if (B3 || window.LCB3D) poser(sel, !!RES);
+    var sn = g('bstson'); if (sn) sn.onclick = function () { var v = !B3.son(); B3.son(v); sn.textContent = v ? 'SON : ACTIVÉ' : 'SON : COUPÉ'; };
     el.querySelectorAll('[data-lot]').forEach(function (b) { b.onclick = function () { if (occupe) return; stop(); RES = null; vu = 0; sel = b.dataset.lot; msg = ''; rendre(); }; });
     var go = g('bstgo'); if (go) go.onclick = ouvrir;
     var en = g('bstencore'); if (en) en.onclick = function () { RES = null; vu = 0; rendre(); ouvrir(); };
     var re = g('bstretour'); if (re) re.onclick = function () { stop(); RES = null; vu = 0; msg = ''; rendre(); };
-    el.querySelectorAll('.bst-c').forEach(function (d) { d.querySelector('.bst-fl').onclick = function () { var i = +d.dataset.i; if (i >= vu) { stop(); retourner(i + 1); suite(); } }; });
+    el.querySelectorAll('.bst-c').forEach(function (d) { d.querySelector('.bst-fl').onclick = function () { var i = +d.dataset.i; if (i >= vu) { if (B3 && RES) { B3.retourner(i + 1); return; } stop(); retourner(i + 1); suite(); } }; });
   }
   function stop() { timers.forEach(clearTimeout); timers = []; }
   // retourne les cartes jusqu'à la k-ième (sans redessiner la page, pour que l'animation joue)
@@ -265,6 +286,15 @@
   // les cartes se retournent une à une (on peut aussi cliquer dessus)
   function suite() { if (!RES || vu >= RES.cartes.length) return; timers.push(setTimeout(function () { if (!RES) return; retourner(vu + 1); suite(); }, vu === 0 ? 900 : 1300)); }
 
+  // recto d'une carte pour le booster 3D
+  function face3d(c) {
+    if (c.arcade) {
+      var a = ARC && ARC.cartes.filter(function (x) { return x.id === c.id; })[0];
+      return {r: LCB3D.rarete(c.r), nom: a ? a.nom : c.id, face: a ? '<div class="ac-card r-' + a.r + '"><span class="ac-n">' + RNOM[a.r].toUpperCase() + '</span>' + a.svg + '<div class="ac-pl"><b>' + esc(a.nom) + '</b><small>' + esc(a.type) + ' · ' + esc(a.theme) + '</small></div></div>' : ''};
+    }
+    if (c.r === 'tarot') return {r: 'tarot', tarot: true, nom: 'Tarot', face: '<img alt="" src="cartes/' + c.id + '-' + (c.deja >= 1 ? 'ravivee' : 'effacee') + '.png">'};
+    return {r: c.r, nom: c.id, face: '<img alt="" src="cartes/' + c.id + '.png">'};
+  }
   function ouvrir() {
     if (occupe || !ET || !connecte()) return;
     var lot = sel, t0 = Date.now(); occupe = true; msg = ''; stop(); rendre();
@@ -283,7 +313,10 @@
           });
           ET.solde = d.solde; if (d.arcade) ET.arcade = d.arcade; sync();
           RES = {lot: lot, cartes: d.cartes, pts: d.pts || 0}; vu = 0;
-          rendre(); suite(); cadrer();
+          rendre();
+          if (B3) { B3lot = '@'; B3.ouvrir(d.cartes.map(face3d), {onCarte: function (k) { retourner(k + 1); }, onFin: function () { retourner(RES ? RES.cartes.length : 0); }}); }
+          else suite();
+          cadrer();
           // la collection du site est relue (le serveur vient d'y écrire les cartes)
           setTimeout(function () { try { if (d.cartes.some(function (c) { return !c.arcade; }) && window.loadSheet) window.loadSheet(); if (window.lcArcadeMaj) window.lcArcadeMaj(); } catch (e) {} }, 1500);
         } else {
