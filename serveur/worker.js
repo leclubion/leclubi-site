@@ -54,7 +54,7 @@ function parseCsv(t) {
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   return rows.filter(r => r.some(x => x !== ''));
 }
-const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer', '/jetons', '/jetons/proprietaires', '/jetons/echange', '/jetons/repondre', '/jetons/ex', '/journal/jeton', '/journal/jeton-fin', '/journal/jeton-prediction']);
+const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer', '/jetons', '/jetons/proprietaires', '/jetons/echange', '/jetons/repondre', '/jetons/vendre', '/jetons/ex', '/journal/jeton', '/journal/jeton-fin', '/journal/jeton-prediction']);
 
 export default {
   async fetch(req, env, ctx) {
@@ -1987,7 +1987,7 @@ async function forumRoute(h, req, url) {
 // /journal/jeton-fin (fin du live) clôt le live en cours.
 const JT_SITE = 'https://leclubion.github.io/leclubi-site/';
 const JT_SETS = {
-  gta6: {nom: 'GTA VI', jeux: ['grand theft auto vi', 'grand theft auto 6', 'gta vi', 'gta 6', 'gta6'], titre: 'Clé de Vice City', badge: 'jetons-gta6', bitsPts: 20, motsRecompense: ['gta'],
+  gta6: {nom: 'GTA VI', jeux: ['grand theft auto vi', 'grand theft auto 6', 'gta vi', 'gta 6', 'gta6'], titre: 'Clé de Vice City', badge: 'jetons-gta6', bitsPts: 20, ptsSet: 2000, ptsVente: 50, motsRecompense: ['gta'],
     recompenses: [['avis', 'avis de recherche'], ['code', 'code de la route'], ['radio', 'radio'], ['taxi', 'taxi'], ['relooking', 'relooking'], ['chasse', 'chasse'], ['braquage', 'braquage'], ['delire', 'delire ultime']],
     jetons: [
       {id: 'bus', nom: 'Ticket de bus de Leonida', rar: 'commun', cle: 'lives', pas: 3, debut: 1},
@@ -2037,6 +2037,7 @@ function jtLive(h, set, creer) {
 function jtCpt(h, id, set, cle) { const r = h.un('SELECT v FROM jt_compteurs WHERE joueur=? AND set_=? AND cle=?', id, set, cle); return r ? r.v : 0; }
 function jtAjout(h, id, set, cle, n) { h.run('INSERT INTO jt_compteurs(joueur,set_,cle,v) VALUES(?,?,?,?) ON CONFLICT(joueur,set_,cle) DO UPDATE SET v=v+excluded.v', id, set, cle, n); }
 function jtNomDe(h, id) {
+  if (id === 'vendu') return {login: '', nom: 'Vendu à la boutique'};
   const j = h.joueur(id); if (j) return {login: j.login, nom: j.nom};
   const v = h.un('SELECT login, nom FROM jt_viewers WHERE id=?', id); return v ? {login: v.login, nom: v.nom} : {login: '', nom: '?'};
 }
@@ -2051,10 +2052,12 @@ function jtSetFini(h, id, set) {                        // les 8 jetons différe
   const S = JT_SETS[set], j = h.joueur(id);
   const n = h.un('SELECT COUNT(DISTINCT jeton) AS c FROM jt_ex WHERE joueur=? AND set_=?', id, set).c;
   if (n < S.jetons.length) return false;
-  if (!j) { if (h.un("SELECT 1 AS x FROM jt_compteurs WHERE joueur=? AND set_=? AND cle='set_fini'", id, set)) return false; jtAjout(h, id, set, 'set_fini', 1); return true; }
+  const bonus = () => h.run('INSERT OR IGNORE INTO bonus(joueur,cle,pts,ts) VALUES(?,?,?,?)', id, 'jetons-set-' + set, S.ptsSet || 0, Date.now());   // points pour la boutique, une seule fois
+  if (!j) { if (h.un("SELECT 1 AS x FROM jt_compteurs WHERE joueur=? AND set_=? AND cle='set_fini'", id, set)) return false; jtAjout(h, id, set, 'set_fini', 1); bonus(); return true; }
   if (h.un(`SELECT 1 AS x FROM succes WHERE joueur=? AND kind='badge' AND cle=?`, id, S.badge)) return false;
   h.run(`INSERT OR IGNORE INTO succes(joueur,kind,cle,ts,src) VALUES(?,?,?,?,?)`, id, 'badge', S.badge, Date.now(), 'jetons');
   h.run(`INSERT OR IGNORE INTO succes(joueur,kind,cle,ts,src) VALUES(?,?,?,?,?)`, id, 'titre', S.titre, Date.now(), 'jetons');
+  bonus();
   return true;
 }
 function jtRattraper(h, j) {                            // un viewer qui a fini le set avant de créer son compte reçoit son badge à la connexion
@@ -2070,7 +2073,7 @@ function jtMessages(h, set, nom, gagnes, fini) {
     const l = gagnes.map(g => g.nom + ' ' + jtNum(g.numero));
     out.push('🎉 ' + nom + ' gagne ' + (l.length > 1 ? 'les jetons ' + l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : 'le jeton ' + l[0]) + ' (set ' + S.nom + ') ! Va voir et échanger tes jetons : ' + JT_SITE + '#jetons=' + set + '-' + gagnes[0].jeton);
   }
-  if (fini) out.push('🏆 ' + nom + ' a les 8 jetons du set ' + S.nom + ' et devient « ' + S.titre + ' » ! ' + JT_SITE + '#jetons');
+  if (fini) out.push('🏆 ' + nom + ' a les ' + S.jetons.length + ' jetons du set ' + S.nom + ', devient « ' + S.titre + ' » et gagne ' + String(S.ptsSet).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' points pour la boutique ! ' + JT_SITE + '#jetons');
   return out;
 }
 async function jtJournal(h, req, url) {
@@ -2171,14 +2174,15 @@ async function jtRoute(h, req, url) {
   const p = url.pathname, j = await h.lireSession(req);
   if (p === '/jetons/ex' && req.method === 'GET') { const x = jtHistorique(h, url.searchParams.get('n')); return x ? json(x) : json({erreur: 'inconnu'}, {}, 404); }
   const sets = Object.keys(JT_SETS).map(k => ({id: k, nom: JT_SETS[k].nom, titre: JT_SETS[k].titre, jetons: JT_SETS[k].jetons.map(t => ({id: t.id, nom: t.nom, rar: t.rar,
-    total: h.un('SELECT COUNT(*) AS c FROM jt_ex WHERE set_=? AND jeton=?', k, t.id).c}))}));
+    total: h.un("SELECT COUNT(*) AS c FROM jt_ex WHERE set_=? AND jeton=? AND joueur!='vendu'", k, t.id).c}))}));
+  const prix = Object.fromEntries(Object.keys(JT_SETS).map(k => [k, {set: JT_SETS[k].ptsSet, vente: JT_SETS[k].ptsVente}]));
   if (p === '/jetons' && req.method === 'GET') {
-    if (!j) return json({sets, moi: null});
+    if (!j) return json({sets, prix, moi: null});
     jtRattraper(h, j);
     const ex = h.sql.exec('SELECT * FROM jt_ex WHERE joueur=? ORDER BY numero', j.id).toArray().map(r => jtExPublic(h, r));
     const cpt = {}; h.sql.exec('SELECT set_, cle, v FROM jt_compteurs WHERE joueur=?', j.id).toArray().forEach(r => { (cpt[r.set_] = cpt[r.set_] || {})[r.cle] = r.v; });
     const ech = h.sql.exec(`SELECT * FROM jt_echanges WHERE (de=? OR a=?) AND (statut='attente' OR fin>?) ORDER BY n DESC LIMIT 30`, j.id, j.id, Date.now() - 7 * 86400e3).toArray().map(e => jtEchangeVue(h, e, j.id));
-    return json({sets, moi: {login: j.login, exemplaires: ex, compteurs: cpt, echanges: ech, badges: h.sql.exec(`SELECT cle FROM succes WHERE joueur=? AND kind='badge' AND cle LIKE 'jetons-%'`, j.id).toArray().map(r => r.cle)}});
+    return json({sets, prix, moi: {solde: ptsSolde(h, j.id), login: j.login, exemplaires: ex, compteurs: cpt, echanges: ech, badges: h.sql.exec(`SELECT cle FROM succes WHERE joueur=? AND kind='badge' AND cle LIKE 'jetons-%'`, j.id).toArray().map(r => r.cle)}});
   }
   if (p === '/jetons/proprietaires' && req.method === 'GET') {   // qui possède ce jeton (pour proposer un échange) ; ceux qui ont des doublons d'abord
     const set = String(url.searchParams.get('set') || ''), jeton = String(url.searchParams.get('jeton') || '');
@@ -2201,6 +2205,19 @@ async function jtRoute(h, req, url) {
     h.run('INSERT INTO jt_echanges(de,a,donne,recoit,ts) VALUES(?,?,?,?,?)', j.id, autre.id, d.n, r.n, Date.now());
     fNotif(h, autre.id, 'jt-prop', 0, h.un('SELECT last_insert_rowid() AS n').n, j.id);
     return json({ok: true});
+  }
+  if (p === '/jetons/vendre' && req.method === 'POST') {      // un doublon contre des points de boutique (on garde toujours au moins un exemplaire)
+    const e = h.un('SELECT * FROM jt_ex WHERE n=?', b.n | 0);
+    if (!e || e.joueur !== j.id) return json({erreur: 'pas_a_toi'}, {}, 400);
+    if (h.un('SELECT COUNT(*) AS c FROM jt_ex WHERE joueur=? AND set_=? AND jeton=?', j.id, e.set_, e.jeton).c < 2) return json({erreur: 'dernier'}, {}, 400);
+    const S = JT_SETS[e.set_], pts = (S && S.ptsVente) || 0, now = Date.now();
+    h.state.storage.transactionSync(() => {
+      h.run("UPDATE jt_ex SET joueur='vendu' WHERE n=?", e.n);
+      h.run('INSERT INTO jt_hist(ex,de,a,ts,type) VALUES(?,?,?,?,?)', e.n, j.id, 'vendu', now, 'vente');
+      h.run(`UPDATE jt_echanges SET statut='impossible', fin=? WHERE statut='attente' AND (donne=? OR recoit=?)`, now, e.n, e.n);
+      h.run('INSERT OR IGNORE INTO bonus(joueur,cle,pts,ts) VALUES(?,?,?,?)', j.id, 'jt-vente-' + e.n, pts, now);
+    });
+    return json({ok: true, pts, solde: ptsSolde(h, j.id)});
   }
   if (p === '/jetons/repondre' && req.method === 'POST') {
     const e = h.un(`SELECT * FROM jt_echanges WHERE n=? AND statut='attente'`, b.n | 0), act = String(b.action || '');

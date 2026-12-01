@@ -8,6 +8,7 @@
   function api(chemin, body) { var c = C(); return c.appel(chemin, {session: c && c.sess ? c.sess() : '', body: body}); }
   function connecte() { var c = C(); return c && c.etat() === 'in' && c.moi(); }
   function nfr(x) { return Number(x || 0).toLocaleString('fr-FR'); }
+  function pv() { return D && D.prix && D.prix[D.sets[0].id] || {set: 2000, vente: 50}; }
   function num(n) { return 'n°' + String(n).padStart(3, '0'); }
   var MONO = "'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace";
 
@@ -114,7 +115,7 @@
   }
   function coin(t, size, off, label) { return coinHtml(t.rar, size, off, label).replace('__ID__', t.id); }
 
-  var D = null, sel = null, veut = null, donne = null, histo = null, flash = null, occupe = false, charge = false;
+  var D = null, vendre = null, sel = null, veut = null, donne = null, histo = null, flash = null, occupe = false, charge = false;
   function set0() { return D && D.sets[0]; }
   function mesEx(jid) { return D && D.moi ? D.moi.exemplaires.filter(function (e) { return e.set === set0().id && (!jid || e.jeton === jid); }) : []; }
   function cpt(cle) { var c = D && D.moi && D.moi.compteurs[set0().id]; return c ? (c[cle] || 0) : 0; }
@@ -142,7 +143,7 @@
     return '<aside class="jt-side" aria-label="Sets de jetons">' +
       '<div class="jt-set">' + coinHtml('legendaire', 40, false).replace('__ID__', 'palmier') + '<span class="tx"><span class="nm">' + esc(s.nom) + '</span><span class="sb">' + (D.moi ? nb + '/' + s.jetons.length + ' · EN COURS' : s.jetons.length + ' JETONS') + '</span></span></div>' +
       '<div class="jt-set bientot"><span class="jt-coin" style="width:40px;height:40px;background:repeating-linear-gradient(135deg,var(--line) 0 5px,transparent 5px 10px)"></span><span class="tx"><span class="nm">Prochain jeu</span><span class="sb">8 JETONS · BIENTÔT</span></span></div>' +
-      '<div class="jt-how"><b>COMMENT ÇA MARCHE</b><p>Pendant les lives ' + esc(s.nom) + ', tes récompenses de points de chaîne, tes bits et ta présence font avancer tes jetons.</p><p>Chaque jeton a un numéro unique. Tes doublons s’échangent avec les autres viewers.</p><p>Les ' + s.jetons.length + ' jetons du set débloquent le badge « ' + esc(s.titre) + ' » sur ton profil.</p>' +
+      '<div class="jt-how"><b>COMMENT ÇA MARCHE</b><p>Pendant les lives ' + esc(s.nom) + ', tes récompenses de points de chaîne, tes bits et ta présence font avancer tes jetons.</p><p>Chaque jeton a un numéro unique. Tes doublons s’échangent avec les autres viewers, ou se vendent ' + nfr(pv().vente) + ' points pour la boutique.</p><p>Les ' + s.jetons.length + ' jetons du set débloquent le badge « ' + esc(s.titre) + ' » sur ton profil et ' + nfr(pv().set) + ' points pour la boutique.</p>' +
       '<b style="margin-top:16px">LES RÉCOMPENSES ' + esc(s.nom) + '</b><ul>' + rec + '</ul></div></aside>';
   }
   function scene() {
@@ -162,7 +163,13 @@
       '<div class="jt-info"><div><p class="jt-rar" style="color:' + rc + '">' + r.nom + ' · jeton ' + (i + 1) + '/' + s.jetons.length + ' · ' + nfr(t.total) + ' en circulation' + (off ? ' · <span style="color:var(--muted)">pas encore à toi</span>' : '') + '</p><h2>' + esc(t.nom) + '</h2></div>' +
       '<div class="jt-crit"><p class="jt-lbl">Comment l’avoir</p><p class="c">' + esc(R.crit) + '</p><p class="e">' + esc(R.encore) + '</p></div>' +
       (D.moi ? '<div class="jt-prog"><div class="l"><span>' + (R.cle === 'prediction' ? 'Prédictions gagnées en misant gros' : 'Prochain exemplaire') + '</span><span>' + p.txt + '</span></div><div class="jt-bar"><i style="width:' + p.pct + '%;background:' + rc + '"></i></div></div>' : '') +
-      '<div><p class="jt-lbl">Tes exemplaires</p>' + chips + '</div>' + cta + '</div></section>';
+      '<div><p class="jt-lbl">Tes exemplaires</p>' + chips + '</div>' + cta + vente(t, ex) + '</div></section>';
+  }
+  function vente(t, ex) {   // un doublon contre des points de boutique : on vend le plus grand numéro, le plus petit reste
+    if (!D.moi || ex.length < 2) return '';
+    var x = ex.reduce(function (a, b) { return b.numero > a.numero ? b : a; });
+    return vendre === x.n ? '<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="jt-cta" style="flex:1" data-vendre="' + x.n + '">Confirmer : vendre le ' + num(x.numero) + ' (+' + nfr(pv().vente) + ' pts)</button><button type="button" class="jt-cta sec" data-vendre-non="1">Annuler</button></div>'
+      : '<button type="button" class="jt-cta sec" data-vendre-ask="' + x.n + '">Vendre un doublon · +' + nfr(pv().vente) + ' pts pour la boutique</button>';
   }
   function grille() {
     var s = set0();
@@ -176,7 +183,7 @@
   function badge() {
     var s = set0(), a = D.moi && D.moi.badges.indexOf('jetons-' + s.id) >= 0, manque = s.jetons.filter(function (t) { return !mesEx(t.id).length; });
     return '<section class="jt-badge' + (a ? '' : ' non') + '" aria-label="Badge du set"><span class="jt-hex"><svg viewBox="0 0 200 200" aria-hidden="true"><use href="#j-palmier"></use></svg></span>' +
-      '<div class="tx"><p class="jt-lbl" style="margin:0">Badge du set · non échangeable</p><p class="t">' + esc(s.titre) + '</p><p>' + (a ? 'Obtenu ! Le badge est sur ton profil, et tu peux afficher le titre à côté de ton pseudo depuis Mon compte.' : 'Badge sur ton profil et titre affiché à côté de ton pseudo. ' + (D.moi ? 'Encore ' + manque.length + ' jeton' + (manque.length > 1 ? 's' : '') + ' : ' + manque.map(function (t) { return t.nom; }).join(', ') + '.' : 'Il faut les ' + s.jetons.length + ' jetons.')) + '</p></div>' +
+      '<div class="tx"><p class="jt-lbl" style="margin:0">Badge du set · non échangeable</p><p class="t">' + esc(s.titre) + '</p><p>' + (a ? 'Obtenu ! Le badge est sur ton profil, tu as reçu ' + nfr(pv().set) + ' points pour la boutique, et tu peux afficher le titre à côté de ton pseudo depuis Mon compte.' : 'Badge sur ton profil, titre affiché à côté de ton pseudo et ' + nfr(pv().set) + ' points pour la boutique. ' + (D.moi ? 'Encore ' + manque.length + ' jeton' + (manque.length > 1 ? 's' : '') + ' : ' + manque.map(function (t) { return t.nom; }).join(', ') + '.' : 'Il faut les ' + s.jetons.length + ' jetons.')) + '</p></div>' +
       '<div class="jt-dots" aria-hidden="true">' + s.jetons.map(function (t) { var r = RAR[t.rar]; return '<i style="border-color:' + r.c + ';background:' + (mesEx(t.id).length ? r.c : 'transparent') + '"></i>'; }).join('') + '</div></section>';
   }
   function echanges() {
@@ -235,14 +242,27 @@
   document.addEventListener('click', function (e) {
     var el = g('jt'); if (!el || !el.contains(e.target)) return;
     var b;
-    if ((b = e.target.closest('[data-sel]'))) { sel = b.dataset.sel; histo = null; rendre(); var st = el.querySelector('.jt-stage'); if (st && st.getBoundingClientRect().top < 0) st.scrollIntoView({behavior: 'smooth'}); return; }
+    if ((b = e.target.closest('[data-sel]'))) { sel = b.dataset.sel; histo = null; vendre = null; rendre(); var st = el.querySelector('.jt-stage'); if (st && st.getBoundingClientRect().top < 0) st.scrollIntoView({behavior: 'smooth'}); return; }
     if ((b = e.target.closest('#jtlog'))) { var l = g('login'); if (l) l.click(); return; }
     if ((b = e.target.closest('[data-hist]'))) {
       var n = +b.dataset.hist; if (histo && histo.n === n) { histo = null; rendre(); return; }
       api('/jetons/ex?n=' + n).then(function (r) {
         if (!r.ok) return;
-        var TY = {gain: 'gagné', presence: 'gagné', recompense: 'gagné', bits: 'gagné', top3: 'gagné (top 3)', prediction: 'gagné (prédiction)', admin: 'offert', echange: 'reçu par échange'};
+        var TY = {gain: 'gagné', presence: 'gagné', recompense: 'gagné', bits: 'gagné', top3: 'gagné (top 3)', prediction: 'gagné (prédiction)', vente: 'vendu à la boutique', admin: 'offert', echange: 'reçu par échange'};
         histo = {n: n, txt: r.d.hist.map(function (h) { return h.a + ' : ' + (TY[h.type] || h.type) + ' le ' + new Date(h.ts).toLocaleDateString('fr-FR'); }).join(' → ')}; rendre();
+      }); return;
+    }
+    if ((b = e.target.closest('[data-vendre-ask]'))) { vendre = +b.dataset.vendreAsk; rendre(); return; }
+    if ((b = e.target.closest('[data-vendre-non]'))) { vendre = null; rendre(); return; }
+    if ((b = e.target.closest('[data-vendre]'))) {
+      b.disabled = true; var vn = +b.dataset.vendre;
+      api('/jetons/vendre', {n: vn}).then(function (r) {
+        vendre = null; histo = null;
+        if (r.ok && r.d.ok) {
+          var m = C().moi(); if (m) { m.points = m.points || {}; m.points.solde = r.d.solde; try { C().puce(); } catch (x) {} }
+          try { C().toast('Doublon vendu', '+' + nfr(r.d.pts) + ' points pour la boutique'); } catch (x) {}
+        } else flash = {err: true, txt: r.d && r.d.erreur === 'dernier' ? 'C’est ton dernier exemplaire : il ne peut pas être vendu.' : ERR[r.d && r.d.erreur] || 'Vente impossible pour le moment.'};
+        charger();
       }); return;
     }
     if ((b = e.target.closest('[data-cherche]'))) {
