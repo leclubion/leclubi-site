@@ -1987,7 +1987,7 @@ async function forumRoute(h, req, url) {
 // /journal/jeton-fin (fin du live) clôt le live en cours.
 const JT_SITE = 'https://leclubion.github.io/leclubi-site/';
 const JT_SETS = {
-  gta6: {nom: 'GTA VI', jeux: ['grand theft auto vi', 'grand theft auto 6', 'gta vi', 'gta 6', 'gta6'], titre: 'Clé de Vice City', badge: 'jetons-gta6', bitsPts: 20,
+  gta6: {nom: 'GTA VI', jeux: ['grand theft auto vi', 'grand theft auto 6', 'gta vi', 'gta 6', 'gta6'], titre: 'Clé de Vice City', badge: 'jetons-gta6', bitsPts: 20, motsRecompense: ['gta'],
     recompenses: [['avis', 'avis de recherche'], ['code', 'code de la route'], ['radio', 'radio'], ['taxi', 'taxi'], ['relooking', 'relooking'], ['chasse', 'chasse'], ['braquage', 'braquage'], ['delire', 'delire ultime']],
     jetons: [
       {id: 'bus', nom: 'Ticket de bus de Leonida', rar: 'commun', cle: 'lives', pas: 3, debut: 1},
@@ -2023,7 +2023,7 @@ function jtSetDuJeu(h, jeu, recompense) {
   if (g) { for (const k in JT_SETS) if (JT_SETS[k].jeux.some(x => g === x || g.startsWith(x + ' '))) return k; return ''; }
   // jeu inconnu (Streamer.bot ne l'a pas envoyé) : une récompense dont le nom cite le jeu suffit
   const r = jtNorm(recompense);
-  if (r) for (const k in JT_SETS) if (JT_SETS[k].jeux.some(x => (' ' + r + ' ').includes(' ' + x + ' '))) return k;
+  if (r) for (const k in JT_SETS) if (JT_SETS[k].jeux.concat(JT_SETS[k].motsRecompense || []).some(x => (' ' + r + ' ').includes(' ' + x + ' '))) return k;
   return '';
 }
 function jtLive(h, set, creer) {
