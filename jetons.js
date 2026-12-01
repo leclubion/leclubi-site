@@ -24,11 +24,11 @@
       bus: {crit: 'Être présent à un live GTA VI : ton premier message dans le chat compte.', encore: 'Un exemplaire de plus tous les 3 lives.', cle: 'lives', pas: 3, debut: 1, u: 'lives'},
       cassette: {crit: 'Utiliser 5 récompenses de points de chaîne GTA VI, n’importe lesquelles.', encore: 'Un exemplaire de plus toutes les 5 récompenses.', cle: 'recompenses', pas: 5, u: 'récompenses'},
       etoile: {crit: 'Utiliser 3 fois la récompense « Avis de recherche ».', encore: 'Un exemplaire de plus toutes les 3 fois.', cle: 'r:avis', pas: 3, u: 'avis'},
-      flamant: {crit: 'Dépenser 3 000 points de chaîne en récompenses GTA VI.', encore: 'Un exemplaire de plus tous les 3 000 points.', cle: 'points', pas: 3000, u: 'pts'},
+      flamant: {crit: 'Dépenser 15 000 points de chaîne en récompenses GTA VI.', encore: 'Un exemplaire de plus tous les 15 000 points.', cle: 'points', pas: 15000, u: 'pts'},
       neon: {crit: 'Utiliser au moins une fois chacune des 8 récompenses GTA VI.', encore: 'Une seule fois par viewer.', cle: 'toutes', u: 'récompenses'},
       alligator: {crit: 'Donner 100 bits pendant les lives GTA VI.', encore: 'Un exemplaire de plus tous les 100 bits.', cle: 'bits', pas: 100, u: 'bits'},
       mallette: {crit: 'Utiliser 10 fois la récompense « Braquage ».', encore: 'Un exemplaire de plus toutes les 10 fois.', cle: 'r:braquage', pas: 10, u: 'braquages'},
-      palmier: {crit: 'Finir dans le top 3 des contributeurs d’un live GTA VI (points de chaîne dépensés en récompenses GTA VI + bits).', encore: 'Donné à la fin de chaque live GTA VI.', cle: 'top3'}
+      palmier: {crit: 'Gagner une prédiction pendant un live GTA VI en ayant misé au moins 5 000 points de chaîne.', encore: 'Un exemplaire à chaque prédiction gagnée.', cle: 'prediction'}
     }
   };
   var RECOMP = {gta6: ['avis', 'code', 'radio', 'taxi', 'relooking', 'chasse', 'braquage', 'delire']};
@@ -120,7 +120,7 @@
   function cpt(cle) { var c = D && D.moi && D.moi.compteurs[set0().id]; return c ? (c[cle] || 0) : 0; }
   function progres(t) {
     var R = REGLES[set0().id][t.id];
-    if (R.cle === 'top3') return {txt: 'À CHAQUE LIVE', pct: mesEx(t.id).length ? 100 : 0};
+    if (R.cle === 'prediction') return {txt: 'À CHAQUE PRÉDICTION', pct: mesEx(t.id).length ? 100 : 0};
     if (R.cle === 'toutes') {
       if (cpt('donne:' + t.id)) return {txt: 'OBTENU', pct: 100};
       var f = RECOMP[set0().id].filter(function (k) { return cpt('r:' + k) > 0; }).length;
@@ -159,7 +159,7 @@
       '<div class="jt-scene"><div class="jt-float"><div class="jt-3d">' + edge(-4) + edge(-2) + edge(0) + edge(2) + edge(4) + face + dos + '</div></div><div class="jt-shadow"></div></div>' +
       '<div class="jt-info"><div><p class="jt-rar" style="color:' + r.c + '">' + r.nom + ' · jeton ' + (i + 1) + '/' + s.jetons.length + ' · ' + nfr(t.total) + ' en circulation</p><h2>' + esc(t.nom) + '</h2></div>' +
       '<div class="jt-crit"><p class="jt-lbl">Comment l’avoir</p><p class="c">' + esc(R.crit) + '</p><p class="e">' + esc(R.encore) + '</p></div>' +
-      (D.moi ? '<div class="jt-prog"><div class="l"><span>' + (R.cle === 'top3' ? 'Tes Palmiers' : 'Prochain exemplaire') + '</span><span>' + p.txt + '</span></div><div class="jt-bar"><i style="width:' + p.pct + '%;background:' + r.c + '"></i></div></div>' : '') +
+      (D.moi ? '<div class="jt-prog"><div class="l"><span>' + (R.cle === 'prediction' ? 'Prédictions gagnées en misant gros' : 'Prochain exemplaire') + '</span><span>' + p.txt + '</span></div><div class="jt-bar"><i style="width:' + p.pct + '%;background:' + r.c + '"></i></div></div>' : '') +
       '<div><p class="jt-lbl">Tes exemplaires</p>' + chips + '</div>' + cta + '</div></section>';
   }
   function grille() {
@@ -183,7 +183,7 @@
     mes.forEach(function (e) { par[e.jeton] = (par[e.jeton] || 0) + 1; });
     var nomJ = function (id) { var t = s.jetons.filter(function (x) { return x.id === id; })[0]; return t ? t.nom : id; };
     var tri = mes.slice().sort(function (a, b) { return (par[b.jeton] > 1) - (par[a.jeton] > 1) || a.jeton.localeCompare(b.jeton); });
-    if (!donne || !mes.some(function (e) { return e.n === donne; })) { var dbl = tri.filter(function (e) { return par[e.jeton] > 1; }); donne = dbl.length ? dbl[dbl.length - 1].n : null; }
+    if (!donne || !mes.some(function (e) { return e.n === donne; })) { var dbl = tri.filter(function (e) { return par[e.jeton] > 1; }); donne = dbl.length ? dbl[dbl.length - 1].n : (tri[0] ? tri[0].n : null); }   // ce qui est affiché dans la liste est bien ce qui sera proposé
     var optD = tri.length ? tri.map(function (e) { return '<option value="' + e.n + '"' + (e.n === donne ? ' selected' : '') + '>' + esc(nomJ(e.jeton)) + ' ' + num(e.numero) + (par[e.jeton] > 1 ? ' (doublon)' : '') + '</option>'; }).join('') : '';
     var optV = s.jetons.map(function (t) { return '<option value="' + t.id + '"' + (t.id === veut ? ' selected' : '') + '>' + esc(t.nom) + (mesEx(t.id).length ? '' : ' · à gagner') + '</option>'; }).join('');
     var props = '';
@@ -239,7 +239,7 @@
       var n = +b.dataset.hist; if (histo && histo.n === n) { histo = null; rendre(); return; }
       api('/jetons/ex?n=' + n).then(function (r) {
         if (!r.ok) return;
-        var TY = {gain: 'gagné', presence: 'gagné', recompense: 'gagné', bits: 'gagné', top3: 'gagné (top 3)', admin: 'offert', echange: 'reçu par échange'};
+        var TY = {gain: 'gagné', presence: 'gagné', recompense: 'gagné', bits: 'gagné', top3: 'gagné (top 3)', prediction: 'gagné (prédiction)', admin: 'offert', echange: 'reçu par échange'};
         histo = {n: n, txt: r.d.hist.map(function (h) { return h.a + ' : ' + (TY[h.type] || h.type) + ' le ' + new Date(h.ts).toLocaleDateString('fr-FR'); }).join(' → ')}; rendre();
       }); return;
     }

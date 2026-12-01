@@ -54,7 +54,7 @@ function parseCsv(t) {
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   return rows.filter(r => r.some(x => x !== ''));
 }
-const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer', '/jetons', '/jetons/proprietaires', '/jetons/echange', '/jetons/repondre', '/jetons/ex', '/journal/jeton', '/journal/jeton-fin']);
+const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer', '/jetons', '/jetons/proprietaires', '/jetons/echange', '/jetons/repondre', '/jetons/ex', '/journal/jeton', '/journal/jeton-fin', '/journal/jeton-prediction']);
 
 export default {
   async fetch(req, env, ctx) {
@@ -218,7 +218,7 @@ export class Hub {
     if (url.pathname === '/journal') return this.journalLire();
     if (url.pathname === '/titres') return this.titresPublics();
     if (url.pathname === '/collections-privees') return json({noms: this.sql.exec('SELECT login, nom FROM joueurs WHERE coll_privee=1').toArray().flatMap(r => [String(r.login || '').toLowerCase(), String(r.nom || '').toLowerCase()]).filter((x, i, a) => x && a.indexOf(x) === i)});
-    if (url.pathname === '/journal/jeton' || url.pathname === '/journal/jeton-fin') return jtJournal(this, req, url);
+    if (url.pathname === '/journal/jeton' || url.pathname === '/journal/jeton-fin' || url.pathname === '/journal/jeton-prediction') return jtJournal(this, req, url);
     if (url.pathname === '/jetons' || url.pathname.startsWith('/jetons/')) return jtRoute(this, req, url);
     if (url.pathname.startsWith('/journal/')) return this.journalAjout(req, url);
     if (url.pathname.startsWith('/propositions')) return this.propositions(req, url);
@@ -1983,7 +1983,8 @@ async function forumRoute(h, req, url) {
 
 // ---------- Jetons des jeux : gagnés pendant les lives (récompenses de points de chaîne, bits, présence), numérotés, échangeables ----------
 // Streamer.bot envoie chaque événement à /journal/jeton (clé JOURNAL_KEY) avec le jeu en cours ; le serveur compte, distribue les jetons
-// et renvoie les messages à écrire dans le chat. /journal/jeton-fin (fin du live) donne le Palmier doré au top 3 des contributeurs.
+// et renvoie les messages à écrire dans le chat. /journal/jeton-prediction donne le Palmier doré aux gagnants d'une prédiction qui ont misé gros ;
+// /journal/jeton-fin (fin du live) clôt le live en cours.
 const JT_SITE = 'https://leclubion.github.io/leclubi-site/';
 const JT_SETS = {
   gta6: {nom: 'GTA VI', jeux: ['grand theft auto vi', 'grand theft auto 6', 'gta vi', 'gta 6', 'gta6'], titre: 'Clé de Vice City', badge: 'jetons-gta6', bitsPts: 20,
@@ -1992,11 +1993,11 @@ const JT_SETS = {
       {id: 'bus', nom: 'Ticket de bus de Leonida', rar: 'commun', cle: 'lives', pas: 3, debut: 1},
       {id: 'cassette', nom: 'Cassette radio', rar: 'commun', cle: 'recompenses', pas: 5},
       {id: 'etoile', nom: 'Étoile de recherche', rar: 'peu', cle: 'r:avis', pas: 3},
-      {id: 'flamant', nom: 'Flamant rose', rar: 'peu', cle: 'points', pas: 3000},
+      {id: 'flamant', nom: 'Flamant rose', rar: 'peu', cle: 'points', pas: 15000},
       {id: 'neon', nom: 'Néon d’Ocean Drive', rar: 'rare', cle: 'toutes'},
       {id: 'alligator', nom: 'Alligator des marais', rar: 'rare', cle: 'bits', pas: 100},
       {id: 'mallette', nom: 'Mallette du braqueur', rar: 'legendaire', cle: 'r:braquage', pas: 10},
-      {id: 'palmier', nom: 'Palmier doré', rar: 'special', cle: 'top3'}
+      {id: 'palmier', nom: 'Palmier doré', rar: 'special', cle: 'prediction', mise: 5000}
     ]}
 };
 const jtNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -2084,15 +2085,31 @@ async function jtJournal(h, req, url) {
     if (!set) return json({ok: true, messages: [], info: 'aucun live à jetons en cours'});
     const live = jtLive(h, set, false);
     if (!live) return json({ok: true, messages: [], info: 'aucun live à jetons en cours'});
-    const S = JT_SETS[set], palm = S.jetons.find(x => x.cle === 'top3'), top = h.sql.exec('SELECT joueur, score FROM jt_contrib WHERE live=? AND score>0 ORDER BY score DESC LIMIT 3', live.n).toArray();
-    const msgs = [], noms = [];
+    h.run('UPDATE jt_lives SET fin=? WHERE n=?', now, live.n);
+    h.run('INSERT INTO jt_evts(ts,type,qui,info) VALUES(?,?,?,?)', now, 'fin', '', JSON.stringify({live: live.n}));
+    return json({ok: true, messages: []});
+  }
+  if (url.pathname === '/journal/jeton-prediction') {     // prédiction terminée : les gagnants qui ont misé au moins « mise » points reçoivent le Palmier doré
+    const set = jtSetDuJeu(h, jeu, '');
+    const l = (Array.isArray(b.gagnants) ? b.gagnants : []).slice(0, 50);
+    h.run('INSERT INTO jt_evts(ts,type,qui,info) VALUES(?,?,?,?)', now, 'prediction', '', JSON.stringify({jeu, set, gagnants: l.length, mises: l.map(x => parseInt(x && x.mise, 10) || 0).slice(0, 10)}));
+    if (!set) return json({ok: true, messages: [], info: 'pas un jeu à jetons'});
+    const S = JT_SETS[set], palm = S.jetons.find(x => x.cle === 'prediction'), msgs = [], noms = [];
     h.state.storage.transactionSync(() => {
-      h.run('UPDATE jt_lives SET fin=? WHERE n=?', now, live.n);
-      top.forEach(t => { const g = jtFrapper(h, t.joueur, set, palm, 'top3'); if (h.joueur(t.joueur)) fNotif(h, t.joueur, 'jt-gain', 0, g.n, 'sys'); const nm = jtNomDe(h, t.joueur).nom; noms.push(nm + ' (' + jtNum(g.numero) + ')'); if (jtSetFini(h, t.joueur, set)) msgs.push(...jtMessages(h, set, nm, [], true)); });
+      jtLive(h, set, true);
+      const vus = new Set();
+      l.forEach(x => {
+        const id = String(x && x.userId || '').replace(/\D/g, '').slice(0, 20), lg = String(x && x.login || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 40);
+        const nm = String(x && x.pseudo || lg).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || lg, mise = parseInt(x && x.mise, 10) || 0;
+        if (!id || !lg || vus.has(id) || mise < palm.mise) return; vus.add(id);
+        h.run('INSERT INTO jt_viewers(id,login,nom,vu) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login, nom=excluded.nom, vu=excluded.vu', id, lg, nm, now);
+        const g = jtFrapper(h, id, set, palm, 'prediction'); if (h.joueur(id)) fNotif(h, id, 'jt-gain', 0, g.n, 'sys');
+        noms.push(nm + ' (' + jtNum(g.numero) + ')');
+        if (jtSetFini(h, id, set)) msgs.push(...jtMessages(h, set, nm, [], true));
+      });
     });
-    if (noms.length) msgs.unshift('🌴 Top ' + noms.length + ' des contributeurs du live ' + S.nom + ' : ' + noms.join(', ') + '. Ils gagnent le Palmier doré ! ' + JT_SITE + '#jetons');
-    h.run('INSERT INTO jt_evts(ts,type,qui,info) VALUES(?,?,?,?)', now, 'fin', '', JSON.stringify({live: live.n, top: top.length}));
-    return json({ok: true, messages: msgs, top: noms});
+    if (noms.length) msgs.unshift('🌴 Prédiction gagnée en misant gros : ' + noms.join(', ') + (noms.length > 1 ? ' gagnent' : ' gagne') + ' le Palmier doré ! ' + JT_SITE + '#jetons=' + set + '-' + palm.id);
+    return json({ok: true, messages: msgs, gagnants: noms});
   }
   if (url.pathname !== '/journal/jeton') return json({erreur: 'inconnu'}, {}, 404);
   const id = String(b.userId || '').replace(/\D/g, '').slice(0, 20), login = String(b.login || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 40);
@@ -2126,7 +2143,7 @@ async function jtJournal(h, req, url) {
     if (sc) h.run('INSERT INTO jt_contrib(live,joueur,score) VALUES(?,?,?) ON CONFLICT(live,joueur) DO UPDATE SET score=score+excluded.score', live.n, id, sc);
     S.jetons.forEach(t => {
       let n = 0;
-      if (t.cle === 'top3') return;
+      if (t.cle === 'prediction') return;
       if (t.cle === 'toutes') {
         const faites = S.recompenses.filter(x => jtCpt(h, id, set, 'r:' + x[0]) > 0).length;
         if (faites >= S.recompenses.length && !jtCpt(h, id, set, 'donne:' + t.id)) { n = 1; jtAjout(h, id, set, 'donne:' + t.id, 1); }

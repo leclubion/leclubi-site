@@ -1386,7 +1386,8 @@ header nav>a[hidden]{display:none}
     <nav aria-label="Navigation principale">
       <div class="dd" id="ddAccueil"><a href="#accueil" data-nav="accueil">Accueil</a><button class="ddt" type="button" aria-label="Ouvrir le menu Accueil" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddm" role="menu"><a href="#accueil" role="menuitem" data-sub="accueil">Accueil</a><a href="#planning" role="menuitem" data-sub="planning">Planning</a></div></div>
       <div class="dd" id="ddJeux" hidden><a href="#cardbattle" data-nav="jeux">Jeux</a><button class="ddt" type="button" aria-label="Ouvrir le menu Jeux" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddm" role="menu"><a href="#cardbattle" role="menuitem" data-sub="cardbattle"><span class="nomjeu">Clubi Card Battle</span></a><a href="#jeudujour" role="menuitem" data-sub="jeudujour" id="navQ">Jeu du jour</a><a href="#classement" role="menuitem" data-sub="classement" id="navClass">Classement</a></div></div>
-      <div class="dd" id="ddCartes"><a href="#collection" data-nav="collection">Cartes</a><button class="ddt" type="button" aria-label="Ouvrir le menu Cartes" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddm" role="menu"><a href="#collection" role="menuitem" data-sub="collection">Collection</a><a href="#boosters" role="menuitem" data-sub="boosters">Boosters</a><a href="#jetons" role="menuitem" data-sub="jetons">Jetons</a><a href="#collectionneurs" role="menuitem" data-sub="collectionneurs">Collectionneurs</a></div></div>
+      <div class="dd" id="ddCartes"><a href="#collection" data-nav="collection">Cartes</a><button class="ddt" type="button" aria-label="Ouvrir le menu Cartes" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddm" role="menu"><a href="#collection" role="menuitem" data-sub="collection">Collection</a><a href="#boosters" role="menuitem" data-sub="boosters">Boosters</a><a href="#collectionneurs" role="menuitem" data-sub="collectionneurs">Collectionneurs</a></div></div>
+    <a href="#jetons" data-nav="jetons">Jetons</a>
     <a href="#forum" data-nav="forum" id="navForum" hidden>Forum</a>
     </nav>
     <div class="hlinks">
@@ -1590,7 +1591,7 @@ header nav>a[hidden]{display:none}
 <div class="view" id="v-collectionneurs" hidden>
   <section>
     <div class="wrap w1240">
-      <div class="cl-sw"><a href="#collection">Les cartes</a><a href="#boosters">Boosters</a><a href="#jetons">Jetons</a><a href="#collectionneurs" aria-current="page">Collectionneurs</a></div>
+      <div class="cl-sw"><a href="#collection">Les cartes</a><a href="#boosters">Boosters</a><a href="#collectionneurs" aria-current="page">Collectionneurs</a></div>
       <h1 class="h8" style="margin-bottom:12px">Collectionneurs</h1>
       <p class="lead">Les viewers qui ont commencé leur collection. Clique sur un nom pour voir ses cartes.</p>
       <div class="cfilter"><input id="cq" type="search" placeholder="Rechercher un viewer" aria-label="Rechercher un viewer" autocomplete="off"><span id="ccount"></span></div>
@@ -1772,7 +1773,7 @@ header nav>a[hidden]{display:none}
     <div class="wrap cl-wrap cl-full">
       <div class="cl-top">
         <div>
-          <div class="cl-sw"><a href="#collection" aria-current="page">Les cartes</a><a href="#boosters">Boosters</a><a href="#jetons">Jetons</a><a href="#collectionneurs">Collectionneurs</a></div>
+          <div class="cl-sw"><a href="#collection" aria-current="page">Les cartes</a><a href="#boosters">Boosters</a><a href="#collectionneurs">Collectionneurs</a></div>
           <h1 class="cl-sr">Collection officielle</h1>
         </div>
         <div class="bar2" id="acct"></div>
@@ -1943,7 +1944,7 @@ function route(){
   if(page === 'compte' && window.rendreCompte) window.rendreCompte();
   document.querySelectorAll('[data-sub]').forEach(function(a){ if(a.dataset.sub === (page === 'arcade' ? 'collection' : page)) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   document.querySelectorAll('[data-nav]').forEach(function(a){
-    if(a.dataset.nav === (page === 'collectionneurs' || page === 'arcade' || page === 'profil' || page === 'boosters' || page === 'jetons' ? 'collection' : page === 'planning' ? 'accueil' : (page === 'cardbattle' || page === 'jeudujour' || page === 'classement') ? 'jeux' : page)) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+    if(a.dataset.nav === (page === 'collectionneurs' || page === 'arcade' || page === 'profil' || page === 'boosters' ? 'collection' : page === 'planning' ? 'accueil' : (page === 'cardbattle' || page === 'jeudujour' || page === 'classement') ? 'jeux' : page)) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
   });
   document.body.classList.toggle('planw', page === 'planning');
   window.scrollTo(0,0);

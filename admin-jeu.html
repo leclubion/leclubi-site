@@ -141,7 +141,7 @@ section[hidden]{display:none}h1.st{font-size:18px;margin:14px 0 10px;color:var(-
     </section>
     <section data-sec="jetons" hidden>
 <h1 class="st">Jetons des lives</h1>
-    <p>Streamer.bot envoie au serveur les récompenses de points de chaîne, les bits et le premier message de chaque viewer, avec la catégorie du live. Quand la catégorie est GTA VI, le serveur compte et donne les jetons, et Streamer.bot écrit le message dans le chat. Si la catégorie n'est pas reconnue, tu peux forcer le jeu ici pendant le live (pense à remettre « automatique » après).</p>
+    <p>Streamer.bot envoie au serveur les récompenses de points de chaîne, les bits, le premier message de chaque viewer et les prédictions terminées, avec la catégorie du live. Quand la catégorie est GTA VI, le serveur compte et donne les jetons, et Streamer.bot écrit le message dans le chat. Si la catégorie n'est pas reconnue, tu peux forcer le jeu ici pendant le live (pense à remettre « automatique » après).</p>
     <div class="box" id="jtetat"></div>
     <div class="row" style="margin-top:10px"><label style="display:flex;align-items:center;gap:8px">Jeu des jetons <select id="jtforce"><option value="">Automatique (catégorie Twitch)</option><option value="gta6">Forcer GTA VI</option></select></label><button id="jtmaj" type="button" class="g">Actualiser</button><span id="jtmsg" style="color:var(--muted);font-size:13px"></span></div>
     <div class="box" style="margin-top:12px"><b>Offrir un jeton</b> (geste, correction)<div class="row" style="margin-top:8px"><input id="jtlog" placeholder="pseudo twitch (minuscules)"><select id="jtjeton"><option value="bus">Ticket de bus de Leonida</option><option value="cassette">Cassette radio</option><option value="etoile">Étoile de recherche</option><option value="flamant">Flamant rose</option><option value="neon">Néon d’Ocean Drive</option><option value="alligator">Alligator des marais</option><option value="mallette">Mallette du braqueur</option><option value="palmier">Palmier doré</option></select><button id="jtdon" type="button">Offrir</button></div></div>
@@ -793,7 +793,7 @@ $('adtir').onclick = function(){ var m = $('admsg'); appel('a-tirage', {login: $
   $('borel').onclick = function(){ boCharger(true); };
   // ----- Jetons des lives -----
   var JTN = {bus: 'Ticket de bus', cassette: 'Cassette radio', etoile: 'Étoile de recherche', flamant: 'Flamant rose', neon: 'Néon', alligator: 'Alligator', mallette: 'Mallette du braqueur', palmier: 'Palmier doré'};
-  var JTO = {presence: 'présence', recompense: 'récompense', bits: 'bits', top3: 'top 3 du live', admin: 'offert', echange: 'échange'};
+  var JTO = {presence: 'présence', recompense: 'récompense', bits: 'bits', top3: 'top 3 du live', prediction: 'prédiction gagnée', admin: 'offert', echange: 'échange'};
   function jtCharger(){
     var m = $('jtmsg'); m.textContent = 'Chargement…';
     return appel('jetons').then(function(d){
