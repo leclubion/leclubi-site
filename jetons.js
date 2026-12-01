@@ -147,9 +147,11 @@
   }
   function scene() {
     var s = set0(), t = s.jetons.filter(function (x) { return x.id === sel; })[0] || s.jetons[0], r = RAR[t.rar], R = REGLES[s.id][t.id], ex = mesEx(t.id), p = progres(t), i = s.jetons.indexOf(t);
+    var off = !!D.moi && !ex.length, rc = r.c;   // pas encore à soi : pièce grise, comme dans la grille
+    if (off) r = {nom: r.nom, c: '#7d8088', hi: '#a4a7ad', lo: '#45484e'};
     var pad = Math.round(250 * .075), rim = 'conic-gradient(from 210deg,' + r.hi + ',' + r.lo + ' 25%,' + r.hi + ' 50%,' + r.lo + ' 75%,' + r.hi + ')';
     var edge = function (z) { return '<span style="background:' + r.lo + ';transform:translateZ(' + z + 'px);box-shadow:inset 0 0 0 3px ' + r.hi + '55"></span>'; };
-    var face = '<span class="jt-coin" style="padding:' + pad + 'px;background:' + rim + ';transform:translateZ(5px);backface-visibility:hidden;box-shadow:0 0 50px ' + r.c + '55,inset 0 0 0 1px rgba(255,255,255,.35)"><span><svg viewBox="0 0 200 200" role="img" aria-label="' + esc(t.nom) + '"><use href="#j-' + t.id + '"></use></svg></span></span>';
+    var face = '<span class="jt-coin" style="padding:' + pad + 'px;background:' + rim + ';transform:translateZ(5px);backface-visibility:hidden;box-shadow:0 0 50px ' + r.c + (off ? '22' : '55') + ',inset 0 0 0 1px rgba(255,255,255,.35)"><span' + (off ? ' class="jt-off"' : '') + '><svg viewBox="0 0 200 200" role="img" aria-label="' + esc(t.nom) + '"><use href="#j-' + t.id + '"></use></svg></span></span>';
     var dos = '<span class="jt-coin" style="padding:' + pad + 'px;background:' + rim + ';transform:rotateY(180deg) translateZ(5px);backface-visibility:hidden"><span class="jt-back"><b>LECLUBI</b><small>SET ' + esc(s.nom) + '</small><em>' + (ex.length ? num(ex[0].numero) : 'N° ???') + '</em></span></span>';
     var chips = ex.length ? '<div class="jt-chips">' + ex.map(function (e) { return '<button type="button" class="jt-chip" data-hist="' + e.n + '" aria-expanded="' + (histo && histo.n === e.n) + '">' + num(e.numero) + '</button>'; }).join('') + '</div>' + (histo && ex.some(function (e) { return e.n === histo.n; }) ? '<p class="jt-hist">' + esc(histo.txt) + '</p>' : '')
       : '<p class="jt-vide">' + (D.moi ? 'Pas encore à toi. Tu peux aussi l’obtenir par un échange.' : 'Connecte-toi pour voir tes jetons.') + '</p>';
@@ -157,9 +159,9 @@
       : '<button type="button" class="jt-cta" data-cherche="' + t.id + '">' + (ex.length > 1 ? 'Échanger un doublon' : ex.length ? 'Voir les échanges' : 'Le chercher dans les échanges') + '</button>';
     return '<section class="jt-stage" aria-label="Jeton sélectionné" style="background:radial-gradient(ellipse at 30% 50%,' + r.c + '40 0%,transparent 50%),radial-gradient(ellipse at 90% 10%,#ee5a7e22 0%,transparent 50%),color-mix(in srgb,var(--panel) 70%,#000)">' +
       '<div class="jt-scene"><div class="jt-float"><div class="jt-3d">' + edge(-4) + edge(-2) + edge(0) + edge(2) + edge(4) + face + dos + '</div></div><div class="jt-shadow"></div></div>' +
-      '<div class="jt-info"><div><p class="jt-rar" style="color:' + r.c + '">' + r.nom + ' · jeton ' + (i + 1) + '/' + s.jetons.length + ' · ' + nfr(t.total) + ' en circulation</p><h2>' + esc(t.nom) + '</h2></div>' +
+      '<div class="jt-info"><div><p class="jt-rar" style="color:' + rc + '">' + r.nom + ' · jeton ' + (i + 1) + '/' + s.jetons.length + ' · ' + nfr(t.total) + ' en circulation' + (off ? ' · <span style="color:var(--muted)">pas encore à toi</span>' : '') + '</p><h2>' + esc(t.nom) + '</h2></div>' +
       '<div class="jt-crit"><p class="jt-lbl">Comment l’avoir</p><p class="c">' + esc(R.crit) + '</p><p class="e">' + esc(R.encore) + '</p></div>' +
-      (D.moi ? '<div class="jt-prog"><div class="l"><span>' + (R.cle === 'prediction' ? 'Prédictions gagnées en misant gros' : 'Prochain exemplaire') + '</span><span>' + p.txt + '</span></div><div class="jt-bar"><i style="width:' + p.pct + '%;background:' + r.c + '"></i></div></div>' : '') +
+      (D.moi ? '<div class="jt-prog"><div class="l"><span>' + (R.cle === 'prediction' ? 'Prédictions gagnées en misant gros' : 'Prochain exemplaire') + '</span><span>' + p.txt + '</span></div><div class="jt-bar"><i style="width:' + p.pct + '%;background:' + rc + '"></i></div></div>' : '') +
       '<div><p class="jt-lbl">Tes exemplaires</p>' + chips + '</div>' + cta + '</div></section>';
   }
   function grille() {
