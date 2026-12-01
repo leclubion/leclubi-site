@@ -327,7 +327,7 @@
   }
 
   // ---------- notifications ----------
-  var NT = {reponse: 'a répondu à ton sujet', suivi: 'a écrit dans un sujet que tu suis', mention: 't\'a mentionné', citation: 'a cité ton message', utile: 'a marqué ton message comme utile', nouveau: 'a créé un sujet dans une catégorie que tu suis'};
+  var NT = {reponse: 'a répondu à ton sujet', suivi: 'a écrit dans un sujet que tu suis', mention: 't\'a mentionné', citation: 'a cité ton message', utile: 'a marqué ton message comme utile', nouveau: 'a créé un sujet dans une catégorie que tu suis', 'jt-gain': 'Tu as gagné un nouveau jeton', 'jt-prop': 'te propose un échange de jetons', 'jt-ok': 'a accepté ton échange de jetons', 'jt-non': 'a refusé ton échange de jetons'};
   var hb = document.getElementById('hbell'), hw = document.getElementById('hbw'), hp = document.getElementById('hnotifs'), hn = document.getElementById('hbellN');
   function badge(n){ if(!hn) return; hn.hidden = !n; hn.textContent = n > 9 ? '9+' : n; if(hb) hb.setAttribute('aria-label', 'Notifications du forum' + (n ? ' (' + n + ' non lue' + (n > 1 ? 's' : '') + ')' : '')); }
   function sondeNotifs(){
@@ -342,7 +342,7 @@
     api('/forum/notifs').then(function(r){
       if(!r.ok){ hp.innerHTML = '<p class="fo-vide">Impossible de charger les notifications.</p>'; return; }
       var l = r.d.notifs;
-      hp.innerHTML = (l.length ? l.map(function(x){ return '<a class="' + (x.lu ? '' : 'nw') + '" href="#forum/s/' + x.sujet + '/nouveau">' + avatar(x.de, 30) + '<span><b>' + esc(x.de.pseudo) + '</b> ' + (NT[x.type] || '') + '<em>' + esc(x.titre) + '</em><small>' + ago(x.ts) + '</small></span></a>'; }).join('') : '<p class="fo-vide">Rien de nouveau pour le moment.</p>') + '<a class="fo-all" href="#forum">Ouvrir le forum</a>';
+      hp.innerHTML = (l.length ? l.map(function(x){ return '<a class="' + (x.lu ? '' : 'nw') + '" href="' + (String(x.type).indexOf('jt-') === 0 ? '#jetons' : '#forum/s/' + x.sujet + '/nouveau') + '">' + avatar(x.de, 30) + '<span>' + (x.type === 'jt-gain' ? '' : '<b>' + esc(x.de.pseudo) + '</b> ') + (NT[x.type] || '') + '<em>' + esc(x.titre) + '</em><small>' + ago(x.ts) + '</small></span></a>'; }).join('') : '<p class="fo-vide">Rien de nouveau pour le moment.</p>') + '<a class="fo-all" href="#forum">Ouvrir le forum</a>';
       if(l.some(function(x){ return !x.lu; })) api('/forum/notifs-lu', {}).then(function(){ badge(0); });
     });
   }

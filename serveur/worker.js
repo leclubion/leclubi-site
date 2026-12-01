@@ -54,7 +54,7 @@ function parseCsv(t) {
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   return rows.filter(r => r.some(x => x !== ''));
 }
-const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer']);
+const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer', '/jetons', '/jetons/proprietaires', '/jetons/echange', '/jetons/repondre', '/jetons/ex', '/journal/jeton', '/journal/jeton-fin']);
 
 export default {
   async fetch(req, env, ctx) {
@@ -218,6 +218,8 @@ export class Hub {
     if (url.pathname === '/journal') return this.journalLire();
     if (url.pathname === '/titres') return this.titresPublics();
     if (url.pathname === '/collections-privees') return json({noms: this.sql.exec('SELECT login, nom FROM joueurs WHERE coll_privee=1').toArray().flatMap(r => [String(r.login || '').toLowerCase(), String(r.nom || '').toLowerCase()]).filter((x, i, a) => x && a.indexOf(x) === i)});
+    if (url.pathname === '/journal/jeton' || url.pathname === '/journal/jeton-fin') return jtJournal(this, req, url);
+    if (url.pathname === '/jetons' || url.pathname.startsWith('/jetons/')) return jtRoute(this, req, url);
     if (url.pathname.startsWith('/journal/')) return this.journalAjout(req, url);
     if (url.pathname.startsWith('/propositions')) return this.propositions(req, url);
     if (url.pathname.startsWith('/forum/')) return forumRoute(this, req, url);
@@ -299,6 +301,7 @@ export class Hub {
     if (act === 'a-donner') { const jj = this.un('SELECT id FROM joueurs WHERE login=?', String(b.login || '').toLowerCase()); const c = ARCADE.find(x => x[0] === b.carte); if (!jj || !c) return json({erreur: 'inconnu'}, {}, 404); this.run(`INSERT OR IGNORE INTO acartes(joueur,carte,ts,src) VALUES(?,?,?,?)`, jj.id, c[0], Date.now(), 'admin'); return json({ok: true}); }
     if (act === 'a-tirage' && b.login) { const jj = this.un('SELECT id FROM joueurs WHERE login=?', String(b.login).toLowerCase()); if (!jj) return json({erreur: 'inconnu'}, {}, 404); aTirage(this, jj.id, 'test-' + Date.now()); return json({ok: true}); }
     if (act === 'boosters' || act === 'boosters-relancer') return boAdmin(this, act, b);
+    if (act.startsWith('jetons')) { const r = jtAdmin(this, act, b); if (r) return r; }
     if (act.startsWith('q-')) { const r = await qAdmin(this, act, b); if (r) return r; }
     return json({erreur: 'action inconnue'}, {}, 404);
   }
@@ -413,7 +416,7 @@ export class Hub {
   profilPublic(j) {
     const base = {login: j.login, pseudo: j.nom, avatar: j.avatar || '', prive: !!j.prive};
     if (j.prive) return base;
-    const bj = this.badgesDe(j), fi = this.ficheDe(j); return {...base, fiche: fi, ficheBadge: this.succesDe(j).filter(x => x.id === fi.badge), titre: this.titreDe(j), badgesInfo: this.succesDe(j).filter(x => bj.includes(x.id)), vitrine: this.vitrineDe(j), serie: qSerie(this, j.id).serie, cosm: cosmDe(j), reliques: relEtat(this, j).reliques, score: ptsScore(this, j.id), cree: j.cree || 0, pstats: (() => { const e = ptsEtat(this, j); return {score: e.score, rang: e.rang, victoires: e.victoires, parties: e.parties, serie: e.serie, meilleure: e.meilleure, arcade: e.arcade}; })(), arcade: this.sql.exec("SELECT carte FROM acartes WHERE joueur=? AND carte NOT IN ('la-cle-ancienne','le-coffre-ferme') ORDER BY ts", j.id).toArray().map(r => r.carte), badges: bj, parties: j.parties, victoires: j.victoires, ratio: j.parties ? Math.round(1000 * j.victoires / j.parties) / 10 : null};
+    const bj = this.badgesDe(j), fi = this.ficheDe(j); return {...base, fiche: fi, ficheBadge: this.succesDe(j).filter(x => x.id === fi.badge), titre: this.titreDe(j), badgesInfo: this.succesDe(j).filter(x => bj.includes(x.id)), vitrine: this.vitrineDe(j), serie: qSerie(this, j.id).serie, cosm: cosmDe(j), reliques: relEtat(this, j).reliques, score: ptsScore(this, j.id), cree: j.cree || 0, pstats: (() => { const e = ptsEtat(this, j); return {score: e.score, rang: e.rang, victoires: e.victoires, parties: e.parties, serie: e.serie, meilleure: e.meilleure, arcade: e.arcade}; })(), arcade: this.sql.exec("SELECT carte FROM acartes WHERE joueur=? AND carte NOT IN ('la-cle-ancienne','le-coffre-ferme') ORDER BY ts", j.id).toArray().map(r => r.carte), badges: bj, jetons: (jtTables(this), this.sql.exec('SELECT * FROM jt_ex WHERE joueur=? ORDER BY numero', j.id).toArray().map(r => jtExPublic(this, r))), parties: j.parties, victoires: j.victoires, ratio: j.parties ? Math.round(1000 * j.victoires / j.parties) / 10 : null};
   }
   async compte(req, url) {
     const p = url.pathname;
@@ -434,7 +437,7 @@ export class Hub {
       if (ligne && ligne.banni) return json({erreur: 'banni'}, {}, 403);
       this.run(`INSERT INTO joueurs(id,login,nom,vu,avatar,cree) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login, nom=excluded.nom, vu=excluded.vu, avatar=COALESCE(NULLIF(excluded.avatar,''), avatar)`, info.id, info.login, info.nom, now, info.avatar || '', now);
       const sess = await this.creerSession(info.id);
-      const j2 = this.joueur(info.id); this.visite(j2); this.evaluer(j2);
+      const j2 = this.joueur(info.id); this.visite(j2); this.evaluer(j2); jtRattraper(this, j2);
       const mj = this.moi(this.joueur(info.id)); mj.solde = await this.solde(mj.login);
       return json({session: sess, moi: mj});
     }
@@ -535,6 +538,7 @@ export class Hub {
       if (r.cle === 'serie7') { out.push({id: 'serie7', nom: 'Une semaine de flamme', desc: 'Tu as terminé le Jeu du jour 7 jours de suite.', ico: 'flame', tier: 'or', cat: 'Jeu du jour', ts: r.ts}); return; }
       if (r.cle === 'serie30') { out.push({id: 'serie30', nom: 'Inarrêtable', desc: 'Tu as tenu une série de 30 jours au Jeu du jour.', ico: 'flame', tier: 'mythique', cat: 'Secrets', ts: r.ts}); return; }
       if (r.cle === 'araignee') { out.push({id: 'araignee', nom: 'Arachnophobe', desc: 'Tu as écrasé l\'araignée qui rôdait sur le site. Mais elles étaient plusieurs… cherche du côté du logo.', ico: 'spider', tier: 'epique', cat: 'Secrets', ts: r.ts}); return; }
+      if (String(r.cle).startsWith('jetons-') && JT_SETS[r.cle.slice(7)]) { const S = JT_SETS[r.cle.slice(7)]; out.push({id: r.cle, nom: S.titre, desc: 'Tu as réuni les ' + S.jetons.length + ' jetons du set ' + S.nom + '.', ico: 'key', tier: 'mythique', cat: 'Jetons', ts: r.ts}); return; }
       const bqb = bqBadge(r.cle); if (bqb) { out.push({...bqb, ts: r.ts}); return; }
       const d = this.un('SELECT * FROM defis WHERE n=?', Number(String(r.cle).replace('defi-', '')));
       if (d && d.b_nom) out.push({id: r.cle, nom: d.b_nom, desc: d.descr || d.titre, ico: d.b_ico, tier: d.b_tier, cat: d.fin - d.debut > 20 * 86400e3 ? 'Événements' : 'Défis', ts: r.ts});
@@ -1862,7 +1866,7 @@ async function forumRoute(h, req, url) {
   if (p === '/notifs' && req.method === 'GET') {
     if (!me) return niv(401, {erreur: 'session'});
     const l = h.sql.exec('SELECT * FROM forum_notifs WHERE joueur=? ORDER BY n DESC LIMIT 30', me.id).toArray().map(r => {
-      const s = h.un('SELECT titre, supprime FROM forum_sujets WHERE n=?', r.sujet);
+      const s = String(r.type).startsWith('jt-') ? {titre: 'Jetons', supprime: 0} : h.un('SELECT titre, supprime FROM forum_sujets WHERE n=?', r.sujet);
       return {n: r.n, type: r.type, sujet: r.sujet, msg: r.msg, titre: s && !s.supprime ? s.titre : '(sujet supprimé)', ts: r.ts, lu: !!r.lu, de: fMini(fAuteur(h, C, r.de, cache))};
     });
     return json({notifs: l});
@@ -1975,4 +1979,252 @@ async function forumRoute(h, req, url) {
   }
   if (p === '/notifs-lu') { if (b.n) h.run('UPDATE forum_notifs SET lu=1 WHERE joueur=? AND n=?', me.id, b.n | 0); else h.run('UPDATE forum_notifs SET lu=1 WHERE joueur=?', me.id); return json({ok: true}); }
   return niv(404, {erreur: 'inconnu'});
+}
+
+// ---------- Jetons des jeux : gagnés pendant les lives (récompenses de points de chaîne, bits, présence), numérotés, échangeables ----------
+// Streamer.bot envoie chaque événement à /journal/jeton (clé JOURNAL_KEY) avec le jeu en cours ; le serveur compte, distribue les jetons
+// et renvoie les messages à écrire dans le chat. /journal/jeton-fin (fin du live) donne le Palmier doré au top 3 des contributeurs.
+const JT_SITE = 'https://leclubion.github.io/leclubi-site/';
+const JT_SETS = {
+  gta6: {nom: 'GTA VI', jeux: ['grand theft auto vi', 'grand theft auto 6', 'gta vi', 'gta 6', 'gta6'], titre: 'Clé de Vice City', badge: 'jetons-gta6', bitsPts: 20,
+    recompenses: [['avis', 'avis de recherche'], ['code', 'code de la route'], ['radio', 'radio'], ['taxi', 'taxi'], ['relooking', 'relooking'], ['chasse', 'chasse'], ['braquage', 'braquage'], ['delire', 'delire ultime']],
+    jetons: [
+      {id: 'bus', nom: 'Ticket de bus de Leonida', rar: 'commun', cle: 'lives', pas: 3, debut: 1},
+      {id: 'cassette', nom: 'Cassette radio', rar: 'commun', cle: 'recompenses', pas: 5},
+      {id: 'etoile', nom: 'Étoile de recherche', rar: 'peu', cle: 'r:avis', pas: 3},
+      {id: 'flamant', nom: 'Flamant rose', rar: 'peu', cle: 'points', pas: 3000},
+      {id: 'neon', nom: 'Néon d’Ocean Drive', rar: 'rare', cle: 'toutes'},
+      {id: 'alligator', nom: 'Alligator des marais', rar: 'rare', cle: 'bits', pas: 100},
+      {id: 'mallette', nom: 'Mallette du braqueur', rar: 'legendaire', cle: 'r:braquage', pas: 10},
+      {id: 'palmier', nom: 'Palmier doré', rar: 'special', cle: 'top3'}
+    ]}
+};
+const jtNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const jtNum = n => 'n°' + String(n).padStart(3, '0');
+function jtTables(h) {
+  if (h.jtPret) return; h.jtPret = true;
+  if (!h.fVues) forumTables(h);   // les notifications passent par la cloche du forum
+  const q = s => h.sql.exec(s);
+  q(`CREATE TABLE IF NOT EXISTS jt_viewers(id TEXT PRIMARY KEY, login TEXT, nom TEXT, vu INTEGER)`);
+  q(`CREATE TABLE IF NOT EXISTS jt_compteurs(joueur TEXT, set_ TEXT, cle TEXT, v INTEGER DEFAULT 0, PRIMARY KEY(joueur, set_, cle))`);
+  q(`CREATE TABLE IF NOT EXISTS jt_ex(n INTEGER PRIMARY KEY AUTOINCREMENT, set_ TEXT, jeton TEXT, numero INTEGER, joueur TEXT, ts INTEGER, origine TEXT DEFAULT '')`);
+  q(`CREATE TABLE IF NOT EXISTS jt_hist(ex INTEGER, de TEXT, a TEXT, ts INTEGER, type TEXT)`);
+  q(`CREATE TABLE IF NOT EXISTS jt_echanges(n INTEGER PRIMARY KEY AUTOINCREMENT, de TEXT, a TEXT, donne INTEGER, recoit INTEGER, statut TEXT DEFAULT 'attente', ts INTEGER, fin INTEGER DEFAULT 0)`);
+  q(`CREATE TABLE IF NOT EXISTS jt_lives(n INTEGER PRIMARY KEY AUTOINCREMENT, set_ TEXT, debut INTEGER, dernier INTEGER, fin INTEGER DEFAULT 0)`);
+  q(`CREATE TABLE IF NOT EXISTS jt_presence(live INTEGER, joueur TEXT, PRIMARY KEY(live, joueur))`);
+  q(`CREATE TABLE IF NOT EXISTS jt_contrib(live INTEGER, joueur TEXT, score INTEGER DEFAULT 0, PRIMARY KEY(live, joueur))`);
+  q(`CREATE TABLE IF NOT EXISTS jt_evts(n INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, type TEXT, qui TEXT, info TEXT)`);
+}
+function jtSetDuJeu(h, jeu, recompense) {
+  const f = h.reglage('jt_force', '');
+  if (f && JT_SETS[f]) return f;
+  const g = jtNorm(jeu);
+  if (g) { for (const k in JT_SETS) if (JT_SETS[k].jeux.some(x => g === x || g.startsWith(x + ' '))) return k; return ''; }
+  // jeu inconnu (Streamer.bot ne l'a pas envoyé) : une récompense dont le nom cite le jeu suffit
+  const r = jtNorm(recompense);
+  if (r) for (const k in JT_SETS) if (JT_SETS[k].jeux.some(x => (' ' + r + ' ').includes(' ' + x + ' '))) return k;
+  return '';
+}
+function jtLive(h, set, creer) {
+  const now = Date.now();
+  h.run('UPDATE jt_lives SET fin=dernier WHERE fin=0 AND dernier<?', now - 8 * 3600e3);   // un live sans nouvelles depuis 8 h est terminé
+  let l = h.un('SELECT * FROM jt_lives WHERE fin=0 AND set_=? ORDER BY n DESC LIMIT 1', set);
+  if (!l && creer) { h.run('UPDATE jt_lives SET fin=? WHERE fin=0', now); h.run('INSERT INTO jt_lives(set_,debut,dernier) VALUES(?,?,?)', set, now, now); l = h.un('SELECT * FROM jt_lives WHERE n=last_insert_rowid()'); }
+  else if (l) h.run('UPDATE jt_lives SET dernier=? WHERE n=?', now, l.n);
+  return l;
+}
+function jtCpt(h, id, set, cle) { const r = h.un('SELECT v FROM jt_compteurs WHERE joueur=? AND set_=? AND cle=?', id, set, cle); return r ? r.v : 0; }
+function jtAjout(h, id, set, cle, n) { h.run('INSERT INTO jt_compteurs(joueur,set_,cle,v) VALUES(?,?,?,?) ON CONFLICT(joueur,set_,cle) DO UPDATE SET v=v+excluded.v', id, set, cle, n); }
+function jtNomDe(h, id) {
+  const j = h.joueur(id); if (j) return {login: j.login, nom: j.nom};
+  const v = h.un('SELECT login, nom FROM jt_viewers WHERE id=?', id); return v ? {login: v.login, nom: v.nom} : {login: '', nom: '?'};
+}
+function jtFrapper(h, id, set, jeton, origine) {     // crée un exemplaire numéroté
+  const numero = h.un('SELECT COALESCE(MAX(numero),0)+1 AS m FROM jt_ex WHERE set_=? AND jeton=?', set, jeton.id).m, now = Date.now();
+  h.run('INSERT INTO jt_ex(set_,jeton,numero,joueur,ts,origine) VALUES(?,?,?,?,?,?)', set, jeton.id, numero, id, now, origine);
+  const ex = h.un('SELECT last_insert_rowid() AS n').n;
+  h.run('INSERT INTO jt_hist(ex,de,a,ts,type) VALUES(?,?,?,?,?)', ex, '', id, now, origine);
+  return {n: ex, numero, jeton: jeton.id, nom: jeton.nom};
+}
+function jtSetFini(h, id, set) {                        // les 8 jetons différents : badge + titre (gardés même après un échange)
+  const S = JT_SETS[set], j = h.joueur(id);
+  const n = h.un('SELECT COUNT(DISTINCT jeton) AS c FROM jt_ex WHERE joueur=? AND set_=?', id, set).c;
+  if (n < S.jetons.length) return false;
+  if (!j) { if (h.un("SELECT 1 AS x FROM jt_compteurs WHERE joueur=? AND set_=? AND cle='set_fini'", id, set)) return false; jtAjout(h, id, set, 'set_fini', 1); return true; }
+  if (h.un(`SELECT 1 AS x FROM succes WHERE joueur=? AND kind='badge' AND cle=?`, id, S.badge)) return false;
+  h.run(`INSERT OR IGNORE INTO succes(joueur,kind,cle,ts,src) VALUES(?,?,?,?,?)`, id, 'badge', S.badge, Date.now(), 'jetons');
+  h.run(`INSERT OR IGNORE INTO succes(joueur,kind,cle,ts,src) VALUES(?,?,?,?,?)`, id, 'titre', S.titre, Date.now(), 'jetons');
+  return true;
+}
+function jtRattraper(h, j) {                            // un viewer qui a fini le set avant de créer son compte reçoit son badge à la connexion
+  jtTables(h);
+  for (const k in JT_SETS) if (h.un("SELECT 1 AS x FROM jt_compteurs WHERE joueur=? AND set_=? AND cle='set_fini'", j.id, k) && !h.un(`SELECT 1 AS x FROM succes WHERE joueur=? AND kind='badge' AND cle=?`, j.id, JT_SETS[k].badge)) {
+    h.run(`INSERT OR IGNORE INTO succes(joueur,kind,cle,ts,src) VALUES(?,?,?,?,?)`, j.id, 'badge', JT_SETS[k].badge, Date.now(), 'jetons');
+    h.run(`INSERT OR IGNORE INTO succes(joueur,kind,cle,ts,src) VALUES(?,?,?,?,?)`, j.id, 'titre', JT_SETS[k].titre, Date.now(), 'jetons');
+  }
+}
+function jtMessages(h, set, nom, gagnes, fini) {
+  const S = JT_SETS[set], out = [];
+  if (gagnes.length) {
+    const l = gagnes.map(g => g.nom + ' ' + jtNum(g.numero));
+    out.push('🎉 ' + nom + ' gagne ' + (l.length > 1 ? 'les jetons ' + l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : 'le jeton ' + l[0]) + ' (set ' + S.nom + ') ! Va voir et échanger tes jetons : ' + JT_SITE + '#jetons=' + set + '-' + gagnes[0].jeton);
+  }
+  if (fini) out.push('🏆 ' + nom + ' a les 8 jetons du set ' + S.nom + ' et devient « ' + S.titre + ' » ! ' + JT_SITE + '#jetons');
+  return out;
+}
+async function jtJournal(h, req, url) {
+  if (req.method !== 'POST') return json({erreur: 'méthode'}, {}, 405);
+  if (!h.cleJournalOk(req)) return json({erreur: 'non autorisé'}, {}, 401);
+  jtTables(h);
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const now = Date.now(), jeu = String(b.jeu || '').slice(0, 120);
+  if (url.pathname === '/journal/jeton-fin') {
+    let set = jtSetDuJeu(h, jeu, '');
+    if (!set) { const l = h.un('SELECT set_ FROM jt_lives WHERE fin=0 ORDER BY n DESC LIMIT 1'); set = l ? l.set_ : ''; }
+    if (!set) return json({ok: true, messages: [], info: 'aucun live à jetons en cours'});
+    const live = jtLive(h, set, false);
+    if (!live) return json({ok: true, messages: [], info: 'aucun live à jetons en cours'});
+    const S = JT_SETS[set], palm = S.jetons.find(x => x.cle === 'top3'), top = h.sql.exec('SELECT joueur, score FROM jt_contrib WHERE live=? AND score>0 ORDER BY score DESC LIMIT 3', live.n).toArray();
+    const msgs = [], noms = [];
+    h.state.storage.transactionSync(() => {
+      h.run('UPDATE jt_lives SET fin=? WHERE n=?', now, live.n);
+      top.forEach(t => { const g = jtFrapper(h, t.joueur, set, palm, 'top3'); if (h.joueur(t.joueur)) fNotif(h, t.joueur, 'jt-gain', 0, g.n, 'sys'); const nm = jtNomDe(h, t.joueur).nom; noms.push(nm + ' (' + jtNum(g.numero) + ')'); if (jtSetFini(h, t.joueur, set)) msgs.push(...jtMessages(h, set, nm, [], true)); });
+    });
+    if (noms.length) msgs.unshift('🌴 Top ' + noms.length + ' des contributeurs du live ' + S.nom + ' : ' + noms.join(', ') + '. Ils gagnent le Palmier doré ! ' + JT_SITE + '#jetons');
+    h.run('INSERT INTO jt_evts(ts,type,qui,info) VALUES(?,?,?,?)', now, 'fin', '', JSON.stringify({live: live.n, top: top.length}));
+    return json({ok: true, messages: msgs, top: noms});
+  }
+  if (url.pathname !== '/journal/jeton') return json({erreur: 'inconnu'}, {}, 404);
+  const id = String(b.userId || '').replace(/\D/g, '').slice(0, 20), login = String(b.login || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 40);
+  const nom = String(b.pseudo || login).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || login, type = String(b.type || '');
+  if (!id || !login) return json({erreur: 'viewer'}, {}, 400);
+  if (!['presence', 'recompense', 'bits'].includes(type)) return json({erreur: 'type'}, {}, 400);
+  const set = jtSetDuJeu(h, jeu, b.recompense);
+  h.run('INSERT INTO jt_evts(ts,type,qui,info) VALUES(?,?,?,?)', now, type, login, JSON.stringify({jeu, set, recompense: String(b.recompense || '').slice(0, 60), cout: b.cout, bits: b.bits}));
+  h.run('DELETE FROM jt_evts WHERE n <= (SELECT MAX(n) FROM jt_evts) - 300');
+  if (!set) return json({ok: true, messages: [], info: 'pas un jeu à jetons'});
+  const S = JT_SETS[set];
+  let rk = '';
+  if (type === 'recompense') {
+    const r = jtNorm(b.recompense);
+    const m = S.recompenses.find(x => (' ' + r + ' ').includes(' ' + x[1] + ' '));
+    if (!m) return json({ok: true, messages: [], info: 'récompense hors set'});
+    rk = m[0];
+  }
+  const cout = Math.max(0, Math.min(1e6, parseInt(b.cout, 10) || 0)), bits = Math.max(0, Math.min(1e6, parseInt(b.bits, 10) || 0));
+  if (type === 'bits' && !bits) return json({erreur: 'bits'}, {}, 400);
+  const gagnes = []; let fini = false;
+  h.state.storage.transactionSync(() => {
+    h.run('INSERT INTO jt_viewers(id,login,nom,vu) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login, nom=excluded.nom, vu=excluded.vu', id, login, nom, now);
+    const live = jtLive(h, set, true);
+    const cles = [...new Set(S.jetons.map(x => x.cle))], avant = {};
+    cles.forEach(c => { avant[c] = c === 'toutes' ? 0 : jtCpt(h, id, set, c); });
+    if (!h.un('SELECT 1 AS x FROM jt_presence WHERE live=? AND joueur=?', live.n, id)) { h.run('INSERT INTO jt_presence(live,joueur) VALUES(?,?)', live.n, id); jtAjout(h, id, set, 'lives', 1); }   // une fois par live
+    if (type === 'recompense') { jtAjout(h, id, set, 'recompenses', 1); jtAjout(h, id, set, 'points', cout); jtAjout(h, id, set, 'r:' + rk, 1); }
+    if (type === 'bits') jtAjout(h, id, set, 'bits', bits);
+    const sc = type === 'recompense' ? cout : type === 'bits' ? bits * S.bitsPts : 0;
+    if (sc) h.run('INSERT INTO jt_contrib(live,joueur,score) VALUES(?,?,?) ON CONFLICT(live,joueur) DO UPDATE SET score=score+excluded.score', live.n, id, sc);
+    S.jetons.forEach(t => {
+      let n = 0;
+      if (t.cle === 'top3') return;
+      if (t.cle === 'toutes') {
+        const faites = S.recompenses.filter(x => jtCpt(h, id, set, 'r:' + x[0]) > 0).length;
+        if (faites >= S.recompenses.length && !jtCpt(h, id, set, 'donne:' + t.id)) { n = 1; jtAjout(h, id, set, 'donne:' + t.id, 1); }
+      } else {
+        const a = avant[t.cle], z = jtCpt(h, id, set, t.cle), d = t.debut ? t.pas - t.debut : 0;   // debut:1 → le 1er compte déjà (1, 4, 7…)
+        n = Math.floor((z + d) / t.pas) - Math.floor((a + d) / t.pas);
+      }
+      for (let i = 0; i < Math.min(n, 20); i++) gagnes.push(jtFrapper(h, id, set, t, type));
+    });
+    if (gagnes.length) { fini = jtSetFini(h, id, set); if (h.joueur(id)) fNotif(h, id, 'jt-gain', 0, gagnes[0].n, 'sys'); }   // une notification par événement, même s'il donne plusieurs jetons
+  });
+  return json({ok: true, set, messages: jtMessages(h, set, nom, gagnes, fini), gagnes: gagnes.map(g => ({jeton: g.jeton, numero: g.numero}))});
+}
+function jtExPublic(h, r) { return {n: r.n, set: r.set_, jeton: r.jeton, numero: r.numero}; }
+function jtExpirer(h) { h.run(`UPDATE jt_echanges SET statut='expiree', fin=? WHERE statut='attente' AND ts<?`, Date.now(), Date.now() - 48 * 3600e3); }
+function jtEchangeVue(h, e, moi) {
+  const ex = n => { const r = h.un('SELECT * FROM jt_ex WHERE n=?', n); return r ? jtExPublic(h, r) : null; };
+  const autre = e.de === moi ? e.a : e.de, a = jtNomDe(h, autre);
+  return {n: e.n, sens: e.de === moi ? 'envoye' : 'recu', statut: e.statut, ts: e.ts, avec: {login: a.login, pseudo: a.nom}, donne: ex(e.donne), recoit: ex(e.recoit)};
+}
+async function jtRoute(h, req, url) {
+  jtTables(h); jtExpirer(h);
+  const p = url.pathname, j = await h.lireSession(req);
+  if (p === '/jetons/ex' && req.method === 'GET') { const x = jtHistorique(h, url.searchParams.get('n')); return x ? json(x) : json({erreur: 'inconnu'}, {}, 404); }
+  const sets = Object.keys(JT_SETS).map(k => ({id: k, nom: JT_SETS[k].nom, titre: JT_SETS[k].titre, jetons: JT_SETS[k].jetons.map(t => ({id: t.id, nom: t.nom, rar: t.rar,
+    total: h.un('SELECT COUNT(*) AS c FROM jt_ex WHERE set_=? AND jeton=?', k, t.id).c}))}));
+  if (p === '/jetons' && req.method === 'GET') {
+    if (!j) return json({sets, moi: null});
+    jtRattraper(h, j);
+    const ex = h.sql.exec('SELECT * FROM jt_ex WHERE joueur=? ORDER BY numero', j.id).toArray().map(r => jtExPublic(h, r));
+    const cpt = {}; h.sql.exec('SELECT set_, cle, v FROM jt_compteurs WHERE joueur=?', j.id).toArray().forEach(r => { (cpt[r.set_] = cpt[r.set_] || {})[r.cle] = r.v; });
+    const ech = h.sql.exec(`SELECT * FROM jt_echanges WHERE (de=? OR a=?) AND (statut='attente' OR fin>?) ORDER BY n DESC LIMIT 30`, j.id, j.id, Date.now() - 7 * 86400e3).toArray().map(e => jtEchangeVue(h, e, j.id));
+    return json({sets, moi: {login: j.login, exemplaires: ex, compteurs: cpt, echanges: ech, badges: h.sql.exec(`SELECT cle FROM succes WHERE joueur=? AND kind='badge' AND cle LIKE 'jetons-%'`, j.id).toArray().map(r => r.cle)}});
+  }
+  if (p === '/jetons/proprietaires' && req.method === 'GET') {   // qui possède ce jeton (pour proposer un échange) ; ceux qui ont des doublons d'abord
+    const set = String(url.searchParams.get('set') || ''), jeton = String(url.searchParams.get('jeton') || '');
+    if (!JT_SETS[set] || !JT_SETS[set].jetons.some(t => t.id === jeton)) return json({erreur: 'jeton'}, {}, 400);
+    const rows = h.sql.exec(`SELECT e.n, e.numero, e.joueur, (SELECT COUNT(*) FROM jt_ex x WHERE x.joueur=e.joueur AND x.set_=e.set_ AND x.jeton=e.jeton) AS nb
+      FROM jt_ex e JOIN joueurs jo ON jo.id=e.joueur WHERE e.set_=? AND e.jeton=? AND jo.banni=0 AND e.joueur!=? ORDER BY nb DESC, e.numero LIMIT 60`, set, jeton, j ? j.id : '').toArray();
+    const par = new Map();
+    rows.forEach(r => { if (!par.has(r.joueur)) { const a = jtNomDe(h, r.joueur); par.set(r.joueur, {login: a.login, pseudo: a.nom, doublon: r.nb > 1, ex: []}); } par.get(r.joueur).ex.push({n: r.n, numero: r.numero}); });
+    return json({proprietaires: [...par.values()].slice(0, 30)});
+  }
+  if (!j) return json({erreur: 'session'}, {}, 401);
+  let b = {}; if (req.method === 'POST') { try { b = await req.json(); } catch (e) {} }
+  if (p === '/jetons/echange' && req.method === 'POST') {
+    const d = h.un('SELECT * FROM jt_ex WHERE n=?', b.donne | 0), r = h.un('SELECT * FROM jt_ex WHERE n=?', b.recoit | 0);
+    if (!d || d.joueur !== j.id) return json({erreur: 'pas_a_toi'}, {}, 400);
+    if (!r || r.joueur === j.id) return json({erreur: 'jeton'}, {}, 400);
+    const autre = h.joueur(r.joueur); if (!autre || autre.banni) return json({erreur: 'joueur'}, {}, 400);
+    if (h.un(`SELECT 1 AS x FROM jt_echanges WHERE statut='attente' AND de=? AND donne=? AND recoit=?`, j.id, d.n, r.n)) return json({erreur: 'deja'}, {}, 400);
+    if (h.un(`SELECT COUNT(*) AS c FROM jt_echanges WHERE statut='attente' AND de=?`, j.id).c >= 10) return json({erreur: 'trop'}, {}, 400);
+    h.run('INSERT INTO jt_echanges(de,a,donne,recoit,ts) VALUES(?,?,?,?,?)', j.id, autre.id, d.n, r.n, Date.now());
+    fNotif(h, autre.id, 'jt-prop', 0, h.un('SELECT last_insert_rowid() AS n').n, j.id);
+    return json({ok: true});
+  }
+  if (p === '/jetons/repondre' && req.method === 'POST') {
+    const e = h.un(`SELECT * FROM jt_echanges WHERE n=? AND statut='attente'`, b.n | 0), act = String(b.action || '');
+    if (!e) return json({erreur: 'echange'}, {}, 404);
+    if (act === 'annuler') { if (e.de !== j.id) return json({erreur: 'interdit'}, {}, 403); h.run(`UPDATE jt_echanges SET statut='annulee', fin=? WHERE n=?`, Date.now(), e.n); return json({ok: true}); }
+    if (e.a !== j.id) return json({erreur: 'interdit'}, {}, 403);
+    if (act === 'refuser') { h.run(`UPDATE jt_echanges SET statut='refusee', fin=? WHERE n=?`, Date.now(), e.n); fNotif(h, e.de, 'jt-non', 0, e.n, j.id); return json({ok: true}); }
+    if (act !== 'accepter') return json({erreur: 'action'}, {}, 400);
+    let res = null;
+    h.state.storage.transactionSync(() => {
+      const d = h.un('SELECT * FROM jt_ex WHERE n=?', e.donne), r = h.un('SELECT * FROM jt_ex WHERE n=?', e.recoit);
+      if (!d || !r || d.joueur !== e.de || r.joueur !== e.a) { h.run(`UPDATE jt_echanges SET statut='impossible', fin=? WHERE n=?`, Date.now(), e.n); res = 'impossible'; return; }
+      const now = Date.now();
+      h.run('UPDATE jt_ex SET joueur=? WHERE n=?', e.a, d.n); h.run('UPDATE jt_ex SET joueur=? WHERE n=?', e.de, r.n);
+      h.run('INSERT INTO jt_hist(ex,de,a,ts,type) VALUES(?,?,?,?,?)', d.n, e.de, e.a, now, 'echange'); h.run('INSERT INTO jt_hist(ex,de,a,ts,type) VALUES(?,?,?,?,?)', r.n, e.a, e.de, now, 'echange');
+      h.run(`UPDATE jt_echanges SET statut='acceptee', fin=? WHERE n=?`, now, e.n);
+      h.run(`UPDATE jt_echanges SET statut='impossible', fin=? WHERE statut='attente' AND (donne IN (?,?) OR recoit IN (?,?))`, now, d.n, r.n, d.n, r.n);   // ces jetons ont changé de main
+      jtSetFini(h, e.a, d.set_); jtSetFini(h, e.de, r.set_);
+      res = 'ok';
+    });
+    if (res !== 'ok') return json({erreur: 'plus_disponible'}, {}, 409);
+    fNotif(h, e.de, 'jt-ok', 0, e.n, j.id);
+    return json({ok: true});
+  }
+  return json({erreur: 'inconnu'}, {}, 404);
+}
+function jtHistorique(h, n) {
+  jtTables(h);
+  const e = h.un('SELECT * FROM jt_ex WHERE n=?', n | 0); if (!e) return null;
+  return {...jtExPublic(h, e), proprio: jtNomDe(h, e.joueur), hist: h.sql.exec('SELECT * FROM jt_hist WHERE ex=? ORDER BY ts', e.n).toArray().map(r => ({type: r.type, a: jtNomDe(h, r.a).nom, ts: r.ts}))};
+}
+function jtAdmin(h, act, b) {
+  jtTables(h);
+  if (act === 'jetons') return json({force: h.reglage('jt_force', ''), sets: Object.keys(JT_SETS).map(k => ({id: k, nom: JT_SETS[k].nom})),
+    lives: h.sql.exec('SELECT * FROM jt_lives ORDER BY n DESC LIMIT 5').toArray(),
+    evenements: h.sql.exec('SELECT * FROM jt_evts ORDER BY n DESC LIMIT 40').toArray(),
+    gains: h.sql.exec('SELECT * FROM jt_ex ORDER BY n DESC LIMIT 40').toArray().map(r => ({...jtExPublic(h, r), ts: r.ts, origine: r.origine, qui: jtNomDe(h, r.joueur).nom}))});
+  if (act === 'jetons-forcer') { const s = JT_SETS[b.set] ? b.set : ''; h.setReglage('jt_force', s); return json({ok: true, force: s}); }
+  if (act === 'jetons-donner') {
+    const S = JT_SETS[b.set], t = S && S.jetons.find(x => x.id === b.jeton), lg = String(b.login || '').toLowerCase();
+    const jj = h.un('SELECT id, nom FROM joueurs WHERE login=?', lg) || h.un('SELECT id, nom FROM jt_viewers WHERE login=?', lg);
+    if (!t || !jj) return json({erreur: 'inconnu'}, {}, 404);
+    const g = jtFrapper(h, jj.id, b.set, t, 'admin'); if (h.joueur(jj.id)) fNotif(h, jj.id, 'jt-gain', 0, g.n, 'sys'); jtSetFini(h, jj.id, b.set); return json({ok: true, numero: g.numero});
+  }
+  return null;
 }
