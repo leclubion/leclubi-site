@@ -2113,7 +2113,9 @@ async function jtJournal(h, req, url) {
   }
   if (url.pathname !== '/journal/jeton') return json({erreur: 'inconnu'}, {}, 404);
   const id = String(b.userId || '').replace(/\D/g, '').slice(0, 20), login = String(b.login || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 40);
-  const nom = String(b.pseudo || login).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || login, type = String(b.type || '');
+  const nom = String(b.pseudo || login).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || login;
+  let type = String(b.type || '');
+  if (type === 'bits' && !(parseInt(b.bits, 10) > 0)) type = 'presence';   // Streamer.bot met « bits = 0 » sur les messages normaux du chat
   if (!id || !login) return json({erreur: 'viewer'}, {}, 400);
   if (!['presence', 'recompense', 'bits'].includes(type)) return json({erreur: 'type'}, {}, 400);
   const set = jtSetDuJeu(h, jeu, b.recompense);
