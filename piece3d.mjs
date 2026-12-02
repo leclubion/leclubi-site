@@ -5,7 +5,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
-let rendu, scene, camera, pivot, modele, matFace, matDos, matMetal, matPerles, hote = null, vu = true, horloge = new THREE.Clock(), angle = 0, enCours = null;
+let tourne = false, rendu, scene, camera, pivot, modele, matFace, matDos, matMetal, matPerles, hote = null, vu = true, horloge = new THREE.Clock(), angle = 0, enCours = null;
 const textures = new Map();
 
 function preparer() {
@@ -67,12 +67,13 @@ function taille() {
 const obs = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(e => { vu = e.some(x => x.isIntersecting); boucle(); }) : null;
 const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(taille) : null;
 function boucle() {
+  if (!rendu) return;
   const actif = hote && hote.isConnected && vu && !document.hidden;
-  if (actif && !rendu.getAnimationLoop()) { horloge.getDelta(); rendu.setAnimationLoop(image); }
-  if (!actif && rendu.getAnimationLoop()) rendu.setAnimationLoop(null);
+  if (actif && !tourne) { tourne = true; horloge.getDelta(); rendu.setAnimationLoop(image); }
+  if (!actif && tourne) { tourne = false; rendu.setAnimationLoop(null); }
 }
 function image() {
-  if (!hote || !hote.isConnected) { rendu.setAnimationLoop(null); return; }
+  if (!hote || !hote.isConnected) { tourne = false; rendu.setAnimationLoop(null); return; }
   const dt = Math.min(horloge.getDelta(), 0.05);
   angle += dt * 0.9;
   pivot.rotation.y = angle;
