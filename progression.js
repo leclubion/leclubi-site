@@ -55,9 +55,8 @@
     '.op-off{filter:grayscale(1) brightness(.55)}',
     '.op-img{flex:none;display:block;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}.op-img.op-off{filter:grayscale(1) brightness(.55) drop-shadow(0 6px 10px rgba(0,0,0,.4))}',
     '.op-t .op-img{transition:transform .3s ease}.op-t:hover .op-img{transform:translateY(-3px) scale(1.06)}',
-    '.op-tour{--s:150px;flex:none;width:var(--s);height:var(--s);background:center/contain no-repeat;filter:drop-shadow(0 12px 18px rgba(0,0,0,.45))}.op-tour.op-off{filter:grayscale(1) brightness(.55)}',
-    '.op-tour.pret{background-size:calc(var(--s) * 18) var(--s);background-position:0 0;animation:op-tour 4.8s steps(18) infinite}',
-    '@keyframes op-tour{to{background-position:calc(var(--s) * -18) 0}}',
+    '.op-tour{--s:170px;flex:none;width:var(--s);height:var(--s);background:center/contain no-repeat}.op-tour.op-off{filter:grayscale(1) brightness(.55)}',
+    '.op-tour.p3d-pret{background-image:none!important;filter:none}.p3d-toile{display:block;width:100%;height:100%}',
     '.op-info{flex:1 1 340px;display:flex;flex-direction:column;gap:8px}.op-info p{margin:0}.op-info .r{font-family:' + MONO + ';font-size:12px;letter-spacing:.08em;text-transform:uppercase}.op-info .n{font-family:var(--display);font-size:34px;line-height:1;text-transform:uppercase}.op-info .t{font-size:15px}.op-info .m{font-size:13px;color:var(--muted)}',
     '.op-prog{flex:0 1 280px;display:flex;flex-direction:column;gap:8px}.op-prog div:first-child{display:flex;justify-content:space-between;font-size:13px}.op-prog div:first-child span:last-child{font-family:' + MONO + '}',
     '.op-bar{height:6px;background:color-mix(in srgb,var(--text) 14%,transparent)}.op-bar i{display:block;height:100%}',
@@ -69,7 +68,7 @@
     '.pr-vide{margin:0;font-size:14px;color:var(--muted)}.pr-cta{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:0;background:#e2b866;color:#141517;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:12px;cursor:pointer;font-family:inherit}',
     '@media (max-width:980px){.pr-cards,.pr-pg,.op-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pr-card{height:340px}}',
     '@media (max-width:560px){.pr-cards,.pr-pg,.op-grid{grid-template-columns:minmax(0,1fr)}.pr-card{height:300px}.pr-pct b{font-size:72px}.op-head h1{font-size:46px}}',
-    '@media (prefers-reduced-motion:reduce){.op-tour.pret{animation:none}}'
+    '@media (prefers-reduced-motion:reduce){.op-t .op-img{transition:none}}'
   ].join('');
   function preparer() {
     if (g('pr-css')) return;
@@ -85,6 +84,10 @@
   window.lcJetonsNav = sousNav;   // la page des sets de jeux (jetons.js) affiche les mêmes onglets
 
   var D = null, page = 'progression', sel = {}, occupe = false, charge = false;
+  function metal(r) {   // couleur du métal de la pièce (comme dans Blender : 40 % clair, 60 % foncé)
+    var h = function (x) { return [1, 3, 5].map(function (k) { return parseInt(x.substr(k, 2), 16); }); }, a = h(r.hi), b = h(r.lo);
+    return '#' + a.map(function (v, k) { return ('0' + Math.round(v * .4 + b[k] * .6).toString(16)).slice(-2); }).join('');
+  }
   function coin(rar, size, off, id, label) {   // pièce rendue en 3D (Blender)
     return '<img class="op-img' + (off ? ' op-off' : '') + '" src="jetons3d/o-' + id + '.webp" width="' + size + '" height="' + size + '" alt="' + (label ? esc(label) : '') + '" loading="lazy" decoding="async">';
   }
@@ -116,7 +119,7 @@
     h += '<div class="op-head"><div><p class="pr-k">OPUS ' + O.num + ' · ' + esc(O.desc).toUpperCase() + '</p><h1>' + esc(O.nom) + '</h1></div>' +
       '<div style="display:flex;align-items:center;gap:22px"><div class="op-ring" style="background:conic-gradient(#e2b866 0 ' + pct + '%,color-mix(in srgb,var(--text) 12%,transparent) ' + pct + '% 100%)"><span>' + pct + '%</span></div>' +
       '<div class="pr-stats"><div><b>' + O.fait + '<small> / ' + O.total + '</small></b><span>Jetons de l’Opus</span></div></div></div></div>';
-    h += '<section class="op-sel" aria-label="Jeton sélectionné"><div class="op-tour' + (off ? ' op-off' : '') + '" role="img" aria-label="' + esc(t.nom) + '" data-tour="jetons3d/o-' + t.id + '-tour.webp" style="background-image:url(jetons3d/o-' + t.id + '.webp)"></div>' +
+    h += '<section class="op-sel" aria-label="Jeton sélectionné"><div class="op-tour' + (off ? ' op-off' : '') + '" role="img" aria-label="' + esc(t.nom) + '" data-face="jetons3d/tex/o-' + t.id + '.webp" data-dos="jetons3d/tex/dos-' + id + '.webp" data-col="' + metal(r) + '" data-gris="' + (off ? 1 : 0) + '" style="background-image:url(jetons3d/o-' + t.id + '.webp)"></div>' +
       '<div class="op-info"><p class="r" style="color:' + r.c + '">' + r.nom + ' · ' + (t.obtenu ? 'obtenu' + (t.rang ? ', tu es le ' + nfr(t.rang) + (t.rang === 1 ? 'er' : 'e') + ' à l’avoir' : '') : D.connecte ? 'pas encore à toi' : 'à débloquer') + '</p><p class="n">' + esc(t.nom) + '</p><p class="t">' + esc(t.txt) + '</p><p class="m">' + nfr(t.total) + ' viewer' + (t.total > 1 ? 's l’ont' : ' l’a') + ' débloqué · non échangeable</p></div>' +
       (D.connecte ? '<div class="op-prog"><div><span>Ta progression</span><span>' + nfr(t.v) + ' / ' + nfr(t.cible) + '</span></div><div class="op-bar"><i style="width:' + tp + '%;background:' + (t.obtenu ? '#e2b866' : r.c) + '"></i></div></div>' : '<button type="button" class="pr-cta" id="prlog">Se connecter</button>') + '</section>';
     h += '<div class="op-grid">' + O.jetons.map(function (x) {
@@ -131,10 +134,8 @@
     if (!D) { el.innerHTML = sousNav(page === 'progression' ? 'Progression' : page === 'opus-viewer' ? 'Opus Viewer' : 'Opus Horreur') + '<p class="pr-vide">' + (charge ? 'Impossible de charger la progression pour le moment.' : 'Chargement…') + '</p>'; return; }
     var y = window.scrollY;
     el.innerHTML = page === 'progression' ? vueProgression() : vueOpus(page === 'opus-viewer' ? 'viewer' : 'horreur');
-    el.querySelectorAll('.op-tour[data-tour]').forEach(function (d) {   // la pièce 3D qui tourne (18 images rendues dans Blender)
-      var src = d.dataset.tour, im = new Image();
-      im.onload = function () { if (!d.isConnected) return; d.style.backgroundImage = 'url(' + src + ')'; d.classList.add('pret'); };
-      im.src = src;
+    el.querySelectorAll('.op-tour[data-face]').forEach(function (d) {   // la grande pièce : le modèle Blender en vraie 3D (three.js)
+      import('./piece3d.mjs').then(function (m) { return m.monter(d, {face: d.dataset.face, dos: d.dataset.dos, couleur: d.dataset.col, gris: d.dataset.gris === '1'}); }).catch(function () {});
     });
     window.scrollTo(0, y);
   }
