@@ -141,9 +141,12 @@ section[hidden]{display:none}h1.st{font-size:18px;margin:14px 0 10px;color:var(-
     </section>
     <section data-sec="jetons" hidden>
 <h1 class="st">Jetons des lives</h1>
-    <p>Streamer.bot envoie au serveur les récompenses de points de chaîne, les bits, le premier message de chaque viewer et les prédictions terminées, avec la catégorie du live. Quand la catégorie est GTA VI, le serveur compte et donne les jetons, et Streamer.bot écrit le message dans le chat. Si la catégorie n'est pas reconnue, tu peux forcer le jeu ici pendant le live (pense à remettre « automatique » après).</p>
+    <p>Streamer.bot envoie au serveur les messages du chat, les récompenses de points de chaîne (dont les sons horreur), les bits et les prédictions terminées, avec la catégorie du live. Ça sert aux jetons des jeux et à la progression (Opus). Quand la catégorie est GTA VI, le serveur compte et donne les jetons, et Streamer.bot écrit le message dans le chat. Si la catégorie n'est pas reconnue, tu peux forcer le jeu ici pendant le live (pense à remettre « automatique » après).</p>
     <div class="box" id="jtetat"></div>
     <div class="row" style="margin-top:10px"><label style="display:flex;align-items:center;gap:8px">Jeu des jetons <select id="jtforce"><option value="">Automatique (catégorie Twitch)</option><option value="gta6">Forcer GTA VI</option></select></label><button id="jtmaj" type="button" class="g">Actualiser</button><span id="jtmsg" style="color:var(--muted);font-size:13px"></span></div>
+    <div class="box" style="margin-top:12px"><b>Comptes exclus</b> (bots, faux comptes) : ils ne gagnent rien et leurs jetons sont retirés.
+      <p style="margin:6px 0;font-size:13px;color:var(--muted)">Déjà exclus d'office : les comptes dont le pseudo finit par « bot » et <span id="jtbots"></span>. Un viewer doit aussi écrire 3 messages dans un live (ou utiliser une récompense / des bits) pour compter comme présent.</p>
+      <div class="row"><input id="jtexclus" style="flex:1;min-width:260px" placeholder="pseudos twitch séparés par des virgules"><button id="jtexsave" type="button">Enregistrer</button></div></div>
     <div class="box" style="margin-top:12px"><b>Offrir un jeton</b> (geste, correction)<div class="row" style="margin-top:8px"><input id="jtlog" placeholder="pseudo twitch (minuscules)"><select id="jtjeton"><option value="bus">Ticket de bus de Leonida</option><option value="cassette">Cassette radio</option><option value="etoile">Étoile de recherche</option><option value="flamant">Flamant rose</option><option value="neon">Néon d’Ocean Drive</option><option value="alligator">Alligator des marais</option><option value="mallette">Mallette du braqueur</option><option value="palmier">Palmier doré</option></select><button id="jtdon" type="button">Offrir</button></div></div>
     <h3 style="font-size:15px;margin:20px 0 8px">Derniers jetons donnés</h3>
     <div class="w"><table><thead><tr><th>Date</th><th>Viewer</th><th>Jeton</th><th>Numéro</th><th>Comment</th></tr></thead><tbody id="jtgains"></tbody></table></div>
@@ -798,16 +801,17 @@ $('adtir').onclick = function(){ var m = $('admsg'); appel('a-tirage', {login: $
     var m = $('jtmsg'); m.textContent = 'Chargement…';
     return appel('jetons').then(function(d){
       if(!d || !d.sets){ m.textContent = ''; $('jtetat').innerHTML = '<span class="bad">Le serveur ne connaît pas encore les jetons : mets d\'abord à jour serveur/worker.js.</span>'; return; }
-      m.textContent = ''; $('jtforce').value = d.force || '';
+      m.textContent = ''; $('jtforce').value = d.force || ''; $('jtexclus').value = d.exclus || ''; $('jtbots').textContent = d.botsAuto || '';
       var l = d.lives[0], dern = d.evenements[0];
       $('jtetat').innerHTML = 'Jeu : <b>' + (d.force ? 'forcé sur ' + esc(d.force === 'gta6' ? 'GTA VI' : d.force) : 'automatique (catégorie Twitch)') + '</b><br>' +
         'Live à jetons : ' + (l && !l.fin ? '<b class="ok">en cours</b> depuis ' + new Date(l.debut).toLocaleString('fr-FR') : 'aucun en cours' + (l ? ' (dernier terminé le ' + new Date(l.fin).toLocaleString('fr-FR') + ')' : '')) + '<br>' +
         'Dernier événement Streamer.bot : ' + (dern ? new Date(dern.ts).toLocaleString('fr-FR') : '<span class="bad">aucun pour le moment</span>');
       $('jtgains').innerHTML = d.gains.map(function(g){ return '<tr><td>' + new Date(g.ts).toLocaleString('fr-FR') + '</td><td>' + esc(g.qui) + '</td><td><b>' + esc(JTN[g.jeton] || g.jeton) + '</b></td><td>n°' + String(g.numero).padStart(3, '0') + '</td><td>' + esc(JTO[g.origine] || g.origine) + '</td></tr>'; }).join('') || '<tr><td colspan="5">Aucun jeton donné pour le moment.</td></tr>';
-      $('jtevts').innerHTML = d.evenements.map(function(e){ var i = {}; try{ i = JSON.parse(e.info || '{}'); }catch(x){} return '<tr><td>' + new Date(e.ts).toLocaleString('fr-FR') + '</td><td>' + esc(e.type) + '</td><td>' + esc(e.qui) + '</td><td class="wrapc">' + esc([i.jeu ? 'jeu : ' + i.jeu : 'jeu non envoyé', i.set ? '→ ' + i.set : (e.type === 'fin' ? '' : '→ ignoré'), i.recompense, i.cout ? i.cout + ' pts' : '', i.bits ? i.bits + ' bits' : ''].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('') || '<tr><td colspan="4">Rien reçu pour le moment.</td></tr>';
+      $('jtevts').innerHTML = d.evenements.map(function(e){ var i = {}; try{ i = JSON.parse(e.info || '{}'); }catch(x){} return '<tr><td>' + new Date(e.ts).toLocaleString('fr-FR') + '</td><td>' + esc(e.type) + '</td><td>' + esc(e.qui) + '</td><td class="wrapc">' + esc([i.jeu ? 'jeu : ' + i.jeu : 'jeu non envoyé', i.set ? '→ ' + i.set : (e.type === 'fin' ? '' : '→ ignoré'), i.recompense, i.son ? 'son horreur : ' + i.son : '', i.cout ? i.cout + ' pts' : '', i.bits ? i.bits + ' bits' : ''].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('') || '<tr><td colspan="4">Rien reçu pour le moment.</td></tr>';
     }).catch(function(e){ m.textContent = e.message === 'Failed to fetch' ? 'Impossible de joindre le serveur.' : e.message; });
   }
   $('jtmaj').onclick = jtCharger;
+  $('jtexsave').onclick = function(){ appel('jetons-exclus', {liste: $('jtexclus').value}).then(function(){ $('jtmsg').textContent = 'Liste enregistrée : les jetons de ces comptes ont été retirés.'; jtCharger(); }).catch(function(e){ $('jtmsg').textContent = e.message; }); };
   $('jtforce').onchange = function(){ appel('jetons-forcer', {set: $('jtforce').value}).then(jtCharger); };
   $('jtdon').onclick = function(){
     var lg = $('jtlog').value.trim().toLowerCase(); if(!lg) return;

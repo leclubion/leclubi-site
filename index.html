@@ -1395,7 +1395,7 @@ header nav>a[hidden]{display:none}
       <div class="dd" id="ddAccueil"><a href="#accueil" data-nav="accueil">Accueil</a><button class="ddt" type="button" aria-label="Ouvrir le menu Accueil" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddm" role="menu"><a href="#accueil" role="menuitem" data-sub="accueil">Accueil</a><a href="#planning" role="menuitem" data-sub="planning">Planning</a></div></div>
       <div class="dd" id="ddJeux" hidden><a href="#cardbattle" data-nav="jeux">Jeux</a><button class="ddt" type="button" aria-label="Ouvrir le menu Jeux" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddm" role="menu"><a href="#cardbattle" role="menuitem" data-sub="cardbattle"><span class="nomjeu">Clubi Card Battle</span></a><a href="#jeudujour" role="menuitem" data-sub="jeudujour" id="navQ">Jeu du jour</a><a href="#classement" role="menuitem" data-sub="classement" id="navClass">Classement</a></div></div>
       <div class="dd" id="ddCartes"><a href="#collection" data-nav="collection">Cartes</a><button class="ddt" type="button" aria-label="Ouvrir le menu Cartes" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddm" role="menu"><a href="#collection" role="menuitem" data-sub="collection">Collection</a><a href="#boosters" role="menuitem" data-sub="boosters">Boosters</a><a href="#collectionneurs" role="menuitem" data-sub="collectionneurs">Collectionneurs</a></div></div>
-    <a href="#jetons" data-nav="jetons">Jetons</a>
+    <a href="#progression" data-nav="jetons">Jetons</a>
     <a href="#forum" data-nav="forum" id="navForum" hidden>Forum</a>
     </nav>
     <div class="hlinks">
@@ -1770,6 +1770,12 @@ header nav>a[hidden]{display:none}
   </section>
 </div>
 
+<div class="view" id="v-progression" hidden>
+  <section>
+    <div class="wrap pr-w" id="pr"></div>
+  </section>
+</div>
+
 <div class="view" id="v-jetons" hidden>
   <section>
     <div class="wrap jt-w" id="jt"></div>
@@ -1913,6 +1919,7 @@ header nav>a[hidden]{display:none}
 <script src="points.js"></script>
 <script src="booster3d.js"></script>
 <script src="boosters.js"></script>
+<script src="progression.js"></script>
 <script src="jetons.js"></script>
 <script src="reliques.js"></script>
 <script>
@@ -1940,19 +1947,20 @@ header nav>a[hidden]{display:none}
 function route(){
   if(window.CompteParkColl) window.CompteParkColl();
   var h = location.hash; if(h === '#arcade'){ current = 'arcade'; h = '#collection'; }
-  var page = h.indexOf('#forum') === 0 ? 'forum' : h === '#cardbattle' ? 'cardbattle' : h === '#planning' ? 'planning' : h === '#classement' || h === '#classement-jeu' ? 'classement' : h === '#boutique' ? 'boutique' : h === '#boosters' ? 'boosters' : h.indexOf('#jetons') === 0 ? 'jetons' : h.indexOf('#profil=') === 0 ? 'profil' : h === '#jeudujour' ? 'jeudujour' : h === '#collectionneurs' ? 'collectionneurs' : h === '#apropos' ? 'apropos' : h === '#compte' ? 'compte' : h === '#mentions' ? 'mentions' : h === '#confidentialite' ? 'confidentialite' : (h.indexOf('#collection') === 0 ? 'collection' : 'accueil');
-  ['accueil', 'planning', 'forum', 'cardbattle', 'jeudujour', 'collection', 'collectionneurs', 'arcade', 'classement', 'boutique', 'boosters', 'jetons', 'profil', 'apropos', 'compte', 'mentions', 'confidentialite'].forEach(function(p){ document.getElementById('v-' + p).hidden = page !== p; });
+  var page = h.indexOf('#forum') === 0 ? 'forum' : h === '#cardbattle' ? 'cardbattle' : h === '#planning' ? 'planning' : h === '#classement' || h === '#classement-jeu' ? 'classement' : h === '#boutique' ? 'boutique' : h === '#boosters' ? 'boosters' : h.indexOf('#jetons') === 0 ? 'jetons' : (h === '#progression' || h.indexOf('#opus-') === 0) ? 'progression' : h.indexOf('#profil=') === 0 ? 'profil' : h === '#jeudujour' ? 'jeudujour' : h === '#collectionneurs' ? 'collectionneurs' : h === '#apropos' ? 'apropos' : h === '#compte' ? 'compte' : h === '#mentions' ? 'mentions' : h === '#confidentialite' ? 'confidentialite' : (h.indexOf('#collection') === 0 ? 'collection' : 'accueil');
+  ['accueil', 'planning', 'forum', 'cardbattle', 'jeudujour', 'collection', 'collectionneurs', 'arcade', 'classement', 'boutique', 'boosters', 'jetons', 'progression', 'profil', 'apropos', 'compte', 'mentions', 'confidentialite'].forEach(function(p){ document.getElementById('v-' + p).hidden = page !== p; });
   if(page === 'classement'){ var qz = h === '#classement-jeu'; document.getElementById('kcb').hidden = qz; document.getElementById('kqz').hidden = !qz; document.getElementById('kswA').setAttribute('aria-selected', !qz); document.getElementById('kswB').setAttribute('aria-selected', qz); if(qz){ if(window.lcClassementQuiz) window.lcClassementQuiz(); } else if(window.chargerClassement) window.chargerClassement(); }
   if(page === 'forum' && window.lcForum) window.lcForum.aller(h);
   if(page === 'boutique' && window.lcBoutique) window.lcBoutique();
   if(page === 'boosters' && window.lcBoosters) window.lcBoosters();
   if(page === 'jetons' && window.lcJetons) window.lcJetons(h);
+  if(page === 'progression' && window.lcProgression) window.lcProgression(h);
   if(page === 'profil' && window.lcProfilPublic){ var pn = ''; try{ pn = decodeURIComponent(h.slice(8)); }catch(e){} window.lcProfilPublic(pn); }
   if(page === 'jeudujour' && window.lcJeuDuJour) window.lcJeuDuJour();
   if(page === 'compte' && window.rendreCompte) window.rendreCompte();
   document.querySelectorAll('[data-sub]').forEach(function(a){ if(a.dataset.sub === (page === 'arcade' ? 'collection' : page)) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   document.querySelectorAll('[data-nav]').forEach(function(a){
-    if(a.dataset.nav === (page === 'collectionneurs' || page === 'arcade' || page === 'profil' || page === 'boosters' ? 'collection' : page === 'planning' ? 'accueil' : (page === 'cardbattle' || page === 'jeudujour' || page === 'classement') ? 'jeux' : page)) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+    if(a.dataset.nav === (page === 'collectionneurs' || page === 'arcade' || page === 'profil' || page === 'boosters' ? 'collection' : page === 'progression' ? 'jetons' : page === 'planning' ? 'accueil' : (page === 'cardbattle' || page === 'jeudujour' || page === 'classement') ? 'jeux' : page)) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
   });
   document.body.classList.toggle('planw', page === 'planning');
   window.scrollTo(0,0);
@@ -2566,7 +2574,7 @@ function ownedList(){
   if(current === 'tarot') return tarotOwned();
   if(current === 'arcade') return [];
   var s = SEASONS.filter(function(x){ return x.id === current; })[0];
-  return cardsOf(s).filter(function(c){ return has(c.id); });
+  return cardsAll(s).filter(function(c){ return has(c.id); });   // la carte bonus (ex. Saison 2 n°33) s'agrandit comme les autres
 }
 // Le cadre de l'effet holographique doit épouser exactement l'image (sinon un rectangle coloré dépasse autour de la carte)
 function fitZh(zh, img){
@@ -2614,7 +2622,7 @@ function openZoom(id){
   };
   img.src = 'cartes/' + id + '.png';
   var cap = document.createElement('p');
-  cap.innerHTML = rIco(c.r) + 'Carte ' + pad(c.n) + ' sur ' + total + ' : ' + c.r;
+  cap.innerHTML = rIco(c.r) + (c.bonus ? 'Carte bonus ' + pad(c.n) + ' : ' + c.r : 'Carte ' + pad(c.n) + ' sur ' + total + ' : ' + c.r);
   zbody.innerHTML = '';
   var zh = document.createElement('div');
   zh.className = 'zh' + (holoOf(c.r) ? ' hl' : '');
@@ -3170,7 +3178,7 @@ document.getElementById('pform').addEventListener('submit', function(e){
     }).catch(function(){ charge = 'err'; render(); });
   }
   window.lcJeuDuJour = function(){ semaine(); render(); charger(); };
-  window.lcOnUi = function(){ var v = g('v-jeudujour'); if(v && !v.hidden){ render(); charger(); } var b = g('v-boutique'); if(b && !b.hidden && window.lcBoutique) window.lcBoutique(); var bo = g('v-boosters'); if(bo && !bo.hidden && window.lcBoosters) window.lcBoosters(); var jt = g('v-jetons'); if(jt && !jt.hidden && window.lcJetons) window.lcJetons(); var k = g('kqz'); if(k && !k.hidden && window.lcClassementQuiz) window.lcClassementQuiz(); };
+  window.lcOnUi = function(){ var v = g('v-jeudujour'); if(v && !v.hidden){ render(); charger(); } var b = g('v-boutique'); if(b && !b.hidden && window.lcBoutique) window.lcBoutique(); var bo = g('v-boosters'); if(bo && !bo.hidden && window.lcBoosters) window.lcBoosters(); var jt = g('v-jetons'); if(jt && !jt.hidden && window.lcJetons) window.lcJetons(); var pg = g('v-progression'); if(pg && !pg.hidden && window.lcProgression) window.lcProgression(); var k = g('kqz'); if(k && !k.hidden && window.lcClassementQuiz) window.lcClassementQuiz(); };
   semaine();
 })();
 

@@ -135,7 +135,7 @@
 
   function entete() {
     var s = set0(), nb = s ? s.jetons.filter(function (t) { return mesEx(t.id).length; }).length : 0;
-    return '<div class="jt-head"><h1>Jetons</h1><span class="sb">' + (D && D.moi ? 'SET ' + esc(s.nom) + ' · ' + nb + '/' + s.jetons.length + ' · ' + mesEx().length + ' EXEMPLAIRE' + (mesEx().length > 1 ? 'S' : '') : 'GAGNÉS PENDANT LES LIVES') + '</span></div>';
+    return (window.lcJetonsNav ? window.lcJetonsNav('Opus Jeux') : '') + '<div class="jt-head"><h1>Opus Jeux</h1><span class="sb">' + (D && D.moi ? 'SET ' + esc(s.nom) + ' · ' + nb + '/' + s.jetons.length + ' · ' + mesEx().length + ' EXEMPLAIRE' + (mesEx().length > 1 ? 'S' : '') : 'GAGNÉS PENDANT LES LIVES') + '</span></div>';
   }
   function cote() {
     var s = set0(), nb = s.jetons.filter(function (t) { return mesEx(t.id).length; }).length;

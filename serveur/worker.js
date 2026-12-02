@@ -54,7 +54,7 @@ function parseCsv(t) {
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   return rows.filter(r => r.some(x => x !== ''));
 }
-const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer', '/jetons', '/jetons/proprietaires', '/jetons/echange', '/jetons/repondre', '/jetons/vendre', '/jetons/ex', '/journal/jeton', '/journal/jeton-fin', '/journal/jeton-prediction']);
+const PROXIES = new Set(['/auth', '/moi', '/vitrine', '/vitrine-badges', '/reglage-profil', '/propositions', '/defis', '/titre', '/araignee', '/cache', '/fiche', '/quotidien', '/arcade', '/arcade/coffre', '/journal/carte', '/journal/usage', '/boutique', '/boosters', '/classement-quiz', '/shoot/debut', '/shoot/fin', '/reliques', '/reliques/recuperer', '/jetons', '/jetons/proprietaires', '/jetons/echange', '/jetons/repondre', '/jetons/vendre', '/jetons/ex', '/journal/jeton', '/journal/jeton-fin', '/journal/jeton-prediction', '/progression']);
 
 export default {
   async fetch(req, env, ctx) {
@@ -220,6 +220,7 @@ export class Hub {
     if (url.pathname === '/collections-privees') return json({noms: this.sql.exec('SELECT login, nom FROM joueurs WHERE coll_privee=1').toArray().flatMap(r => [String(r.login || '').toLowerCase(), String(r.nom || '').toLowerCase()]).filter((x, i, a) => x && a.indexOf(x) === i)});
     if (url.pathname === '/journal/jeton' || url.pathname === '/journal/jeton-fin' || url.pathname === '/journal/jeton-prediction') return jtJournal(this, req, url);
     if (url.pathname === '/jetons' || url.pathname.startsWith('/jetons/')) return jtRoute(this, req, url);
+    if (url.pathname === '/progression' && req.method === 'GET') return opRoute(this, await this.lireSession(req));
     if (url.pathname.startsWith('/journal/')) return this.journalAjout(req, url);
     if (url.pathname.startsWith('/propositions')) return this.propositions(req, url);
     if (url.pathname.startsWith('/forum/')) return forumRoute(this, req, url);
@@ -538,6 +539,7 @@ export class Hub {
       if (r.cle === 'serie7') { out.push({id: 'serie7', nom: 'Une semaine de flamme', desc: 'Tu as terminé le Jeu du jour 7 jours de suite.', ico: 'flame', tier: 'or', cat: 'Jeu du jour', ts: r.ts}); return; }
       if (r.cle === 'serie30') { out.push({id: 'serie30', nom: 'Inarrêtable', desc: 'Tu as tenu une série de 30 jours au Jeu du jour.', ico: 'flame', tier: 'mythique', cat: 'Secrets', ts: r.ts}); return; }
       if (r.cle === 'araignee') { out.push({id: 'araignee', nom: 'Arachnophobe', desc: 'Tu as écrasé l\'araignée qui rôdait sur le site. Mais elles étaient plusieurs… cherche du côté du logo.', ico: 'spider', tier: 'epique', cat: 'Secrets', ts: r.ts}); return; }
+      if (r.cle === 'op-legende') { out.push({id: r.cle, nom: 'Légende du Club', desc: 'Tu as terminé 100 % de la progression LeClubi (tous les Opus).', ico: 'crown', tier: 'mythique', cat: 'Jetons', ts: r.ts}); return; }
       if (String(r.cle).startsWith('jetons-') && JT_SETS[r.cle.slice(7)]) { const S = JT_SETS[r.cle.slice(7)]; out.push({id: r.cle, nom: S.titre, desc: 'Tu as réuni les ' + S.jetons.length + ' jetons du set ' + S.nom + '.', ico: 'key', tier: 'mythique', cat: 'Jetons', ts: r.ts}); return; }
       const bqb = bqBadge(r.cle); if (bqb) { out.push({...bqb, ts: r.ts}); return; }
       const d = this.un('SELECT * FROM defis WHERE n=?', Number(String(r.cle).replace('defi-', '')));
@@ -1866,7 +1868,7 @@ async function forumRoute(h, req, url) {
   if (p === '/notifs' && req.method === 'GET') {
     if (!me) return niv(401, {erreur: 'session'});
     const l = h.sql.exec('SELECT * FROM forum_notifs WHERE joueur=? ORDER BY n DESC LIMIT 30', me.id).toArray().map(r => {
-      const s = String(r.type).startsWith('jt-') ? {titre: 'Jetons', supprime: 0} : h.un('SELECT titre, supprime FROM forum_sujets WHERE n=?', r.sujet);
+      const s = String(r.type).startsWith('jt-') || String(r.type).startsWith('op-') ? {titre: String(r.type).startsWith('op-') ? 'Progression' : 'Jetons', supprime: 0} : h.un('SELECT titre, supprime FROM forum_sujets WHERE n=?', r.sujet);
       return {n: r.n, type: r.type, sujet: r.sujet, msg: r.msg, titre: s && !s.supprime ? s.titre : '(sujet supprimé)', ts: r.ts, lu: !!r.lu, de: fMini(fAuteur(h, C, r.de, cache))};
     });
     return json({notifs: l});
@@ -2079,16 +2081,18 @@ function jtMessages(h, set, nom, gagnes, fini) {
 async function jtJournal(h, req, url) {
   if (req.method !== 'POST') return json({erreur: 'méthode'}, {}, 405);
   if (!h.cleJournalOk(req)) return json({erreur: 'non autorisé'}, {}, 401);
-  jtTables(h);
+  opTables(h);
   let b = {}; try { b = await req.json(); } catch (e) {}
   const now = Date.now(), jeu = String(b.jeu || '').slice(0, 120);
   if (url.pathname === '/journal/jeton-fin') {
     let set = jtSetDuJeu(h, jeu, '');
     if (!set) { const l = h.un('SELECT set_ FROM jt_lives WHERE fin=0 ORDER BY n DESC LIMIT 1'); set = l ? l.set_ : ''; }
+    opTables(h); h.run('UPDATE op_lives SET fin=? WHERE fin=0', now);
     if (!set) return json({ok: true, messages: [], info: 'aucun live à jetons en cours'});
     const live = jtLive(h, set, false);
     if (!live) return json({ok: true, messages: [], info: 'aucun live à jetons en cours'});
     h.run('UPDATE jt_lives SET fin=? WHERE n=?', now, live.n);
+    h.run('UPDATE op_lives SET fin=? WHERE fin=0', now);
     h.run('INSERT INTO jt_evts(ts,type,qui,info) VALUES(?,?,?,?)', now, 'fin', '', JSON.stringify({live: live.n}));
     return json({ok: true, messages: []});
   }
@@ -2104,7 +2108,7 @@ async function jtJournal(h, req, url) {
       l.forEach(x => {
         const id = String(x && x.userId || '').replace(/\D/g, '').slice(0, 20), lg = String(x && x.login || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 40);
         const nm = String(x && x.pseudo || lg).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || lg, mise = parseInt(x && x.mise, 10) || 0;
-        if (!id || !lg || vus.has(id) || mise < palm.mise) return; vus.add(id);
+        if (!id || !lg || vus.has(id) || mise < palm.mise || jtExclu(h, lg)) return; vus.add(id);
         h.run('INSERT INTO jt_viewers(id,login,nom,vu) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login, nom=excluded.nom, vu=excluded.vu', id, lg, nm, now);
         const g = jtFrapper(h, id, set, palm, 'prediction'); if (h.joueur(id)) fNotif(h, id, 'jt-gain', 0, g.n, 'sys');
         noms.push(nm + ' (' + jtNum(g.numero) + ')');
@@ -2118,49 +2122,58 @@ async function jtJournal(h, req, url) {
   const id = String(b.userId || '').replace(/\D/g, '').slice(0, 20), login = String(b.login || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 40);
   const nom = String(b.pseudo || login).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || login;
   let type = String(b.type || '');
-  if (type === 'bits' && !(parseInt(b.bits, 10) > 0)) type = 'presence';   // Streamer.bot met « bits = 0 » sur les messages normaux du chat
+  if (type === 'bits' && !(parseInt(b.bits, 10) > 0)) type = 'message';   // Streamer.bot met « bits = 0 » sur les messages normaux du chat
+  if (type === 'presence') type = 'message';                              // ancien déclencheur « First Words »
   if (!id || !login) return json({erreur: 'viewer'}, {}, 400);
-  if (!['presence', 'recompense', 'bits'].includes(type)) return json({erreur: 'type'}, {}, 400);
+  if (!['message', 'recompense', 'bits'].includes(type)) return json({erreur: 'type'}, {}, 400);
+  if (jtExclu(h, login)) return json({ok: true, messages: [], info: 'compte exclu (bot)'});
   const set = jtSetDuJeu(h, jeu, b.recompense);
-  h.run('INSERT INTO jt_evts(ts,type,qui,info) VALUES(?,?,?,?)', now, type, login, JSON.stringify({jeu, set, recompense: String(b.recompense || '').slice(0, 60), cout: b.cout, bits: b.bits}));
-  h.run('DELETE FROM jt_evts WHERE n <= (SELECT MAX(n) FROM jt_evts) - 300');
-  if (!set) return json({ok: true, messages: [], info: 'pas un jeu à jetons'});
-  const S = JT_SETS[set];
-  let rk = '';
-  if (type === 'recompense') {
-    const r = jtNorm(b.recompense);
-    const m = S.recompenses.find(x => (' ' + r + ' ').includes(' ' + x[1] + ' '));
-    if (!m) return json({ok: true, messages: [], info: 'récompense hors set'});
-    rk = m[0];
-  }
   const cout = Math.max(0, Math.min(1e6, parseInt(b.cout, 10) || 0)), bits = Math.max(0, Math.min(1e6, parseInt(b.bits, 10) || 0));
-  if (type === 'bits' && !bits) return json({erreur: 'bits'}, {}, 400);
-  const gagnes = []; let fini = false;
+  const son = type === 'recompense' ? opSon(b.recompense) : '';
+  let S = set ? JT_SETS[set] : null, rk = '';
+  if (S && type === 'recompense') { const r = jtNorm(b.recompense), m = S.recompenses.find(x => (' ' + r + ' ').includes(' ' + x[1] + ' ')); rk = m ? m[0] : ''; }
+  const gagnes = [], msgs = []; let fini = false, present = false, nouveauPresent = false;
   h.state.storage.transactionSync(() => {
     h.run('INSERT INTO jt_viewers(id,login,nom,vu) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login, nom=excluded.nom, vu=excluded.vu', id, login, nom, now);
-    const live = jtLive(h, set, true);
-    const cles = [...new Set(S.jetons.map(x => x.cle))], avant = {};
-    cles.forEach(c => { avant[c] = c === 'toutes' ? 0 : jtCpt(h, id, set, c); });
-    if (!h.un('SELECT 1 AS x FROM jt_presence WHERE live=? AND joueur=?', live.n, id)) { h.run('INSERT INTO jt_presence(live,joueur) VALUES(?,?)', live.n, id); jtAjout(h, id, set, 'lives', 1); }   // une fois par live
-    if (type === 'recompense') { jtAjout(h, id, set, 'recompenses', 1); jtAjout(h, id, set, 'points', cout); jtAjout(h, id, set, 'r:' + rk, 1); }
-    if (type === 'bits') jtAjout(h, id, set, 'bits', bits);
-    const sc = type === 'recompense' ? cout : type === 'bits' ? bits * S.bitsPts : 0;
-    if (sc) h.run('INSERT INTO jt_contrib(live,joueur,score) VALUES(?,?,?) ON CONFLICT(live,joueur) DO UPDATE SET score=score+excluded.score', live.n, id, sc);
-    S.jetons.forEach(t => {
-      let n = 0;
-      if (t.cle === 'prediction') return;
-      if (t.cle === 'toutes') {
-        const faites = S.recompenses.filter(x => jtCpt(h, id, set, 'r:' + x[0]) > 0).length;
-        if (faites >= S.recompenses.length && !jtCpt(h, id, set, 'donne:' + t.id)) { n = 1; jtAjout(h, id, set, 'donne:' + t.id, 1); }
-      } else {
-        const a = avant[t.cle], z = jtCpt(h, id, set, t.cle), d = t.debut ? t.pas - t.debut : 0;   // debut:1 → le 1er compte déjà (1, 4, 7…)
-        n = Math.floor((z + d) / t.pas) - Math.floor((a + d) / t.pas);
-      }
-      for (let i = 0; i < Math.min(n, 20); i++) gagnes.push(jtFrapper(h, id, set, t, type));
-    });
-    if (gagnes.length) { fini = jtSetFini(h, id, set); if (h.joueur(id)) fNotif(h, id, 'jt-gain', 0, gagnes[0].n, 'sys'); }   // une notification par événement, même s'il donne plusieurs jetons
+    // --- progression globale (Opus) : messages, lives, bits, sons horreur ---
+    const pr = opPresence(h, id, type === 'message');
+    present = pr.ok; nouveauPresent = pr.nouveau;
+    if (type === 'message') opAjout(h, id, 'messages', 1);
+    if (type === 'bits') opAjout(h, id, 'bits', bits);
+    if (son) { opAjout(h, id, 'peur', 1); opAjout(h, id, 's:' + son, 1); }
+    // --- set du jeu en cours (ex. GTA VI) ---
+    if (S && (type !== 'recompense' || rk)) {
+      const live = jtLive(h, set, true);
+      const cles = [...new Set(S.jetons.map(x => x.cle))], avant = {};
+      cles.forEach(c => { avant[c] = c === 'toutes' ? 0 : jtCpt(h, id, set, c); });
+      // présence au live : 3 messages, ou une récompense / des bits (les bots de pub qui postent une fois ne comptent pas)
+      if (present && !h.un('SELECT 1 AS x FROM jt_presence WHERE live=? AND joueur=?', live.n, id)) { h.run('INSERT INTO jt_presence(live,joueur) VALUES(?,?)', live.n, id); jtAjout(h, id, set, 'lives', 1); }
+      if (type === 'recompense') { jtAjout(h, id, set, 'recompenses', 1); jtAjout(h, id, set, 'points', cout); jtAjout(h, id, set, 'r:' + rk, 1); }
+      if (type === 'bits') jtAjout(h, id, set, 'bits', bits);
+      const sc = type === 'recompense' ? cout : type === 'bits' ? bits * S.bitsPts : 0;
+      if (sc) h.run('INSERT INTO jt_contrib(live,joueur,score) VALUES(?,?,?) ON CONFLICT(live,joueur) DO UPDATE SET score=score+excluded.score', live.n, id, sc);
+      S.jetons.forEach(t => {
+        let n = 0;
+        if (t.cle === 'prediction') return;
+        if (t.cle === 'toutes') {
+          const faites = S.recompenses.filter(x => jtCpt(h, id, set, 'r:' + x[0]) > 0).length;
+          if (faites >= S.recompenses.length && !jtCpt(h, id, set, 'donne:' + t.id)) { n = 1; jtAjout(h, id, set, 'donne:' + t.id, 1); }
+        } else {
+          const a = avant[t.cle], z = jtCpt(h, id, set, t.cle), d = t.debut ? t.pas - t.debut : 0;   // debut:1 → le 1er compte déjà (1, 4, 7…)
+          n = Math.floor((z + d) / t.pas) - Math.floor((a + d) / t.pas);
+        }
+        for (let i = 0; i < Math.min(n, 20); i++) gagnes.push(jtFrapper(h, id, set, t, type));
+      });
+      if (gagnes.length) { fini = jtSetFini(h, id, set); if (h.joueur(id)) fNotif(h, id, 'jt-gain', 0, gagnes[0].n, 'sys'); }   // une notification par événement, même s'il donne plusieurs jetons
+    }
+    if (set && gagnes.length + (fini ? 1 : 0)) msgs.push(...jtMessages(h, set, nom, gagnes, fini));
+    msgs.push(...opMessages(h, nom, opEvaluer(h, id, true)));
   });
-  return json({ok: true, set, messages: jtMessages(h, set, nom, gagnes, fini), gagnes: gagnes.map(g => ({jeton: g.jeton, numero: g.numero}))});
+  if (type !== 'message' || nouveauPresent || gagnes.length) {
+    h.run('INSERT INTO jt_evts(ts,type,qui,info) VALUES(?,?,?,?)', now, type === 'message' ? (nouveauPresent ? 'présent' : 'message') : type, login, JSON.stringify({jeu, set: set && (type !== 'recompense' || rk) ? set : '', recompense: String(b.recompense || '').slice(0, 60), son, cout: b.cout, bits: b.bits}));
+    h.run('DELETE FROM jt_evts WHERE n <= (SELECT MAX(n) FROM jt_evts) - 300');
+  }
+  return json({ok: true, set, messages: msgs, gagnes: gagnes.map(g => ({jeton: g.jeton, numero: g.numero})), present});
 }
 function jtExPublic(h, r) { return {n: r.n, set: r.set_, jeton: r.jeton, numero: r.numero}; }
 function jtExpirer(h) { h.run(`UPDATE jt_echanges SET statut='expiree', fin=? WHERE statut='attente' AND ts<?`, Date.now(), Date.now() - 48 * 3600e3); }
@@ -2251,7 +2264,8 @@ function jtHistorique(h, n) {
 }
 function jtAdmin(h, act, b) {
   jtTables(h);
-  if (act === 'jetons') return json({force: h.reglage('jt_force', ''), sets: Object.keys(JT_SETS).map(k => ({id: k, nom: JT_SETS[k].nom})),
+  if (act === 'jetons-exclus') { h.setReglage('jt_exclus', String(b.liste || '').toLowerCase().replace(/[^a-z0-9_,\s]/g, '').slice(0, 2000)); opTables(h); h.sql.exec('SELECT id, login FROM jt_viewers').toArray().filter(v => jtExclu(h, v.login)).forEach(v => jtRetirer(h, v.id)); return json({ok: true}); }
+  if (act === 'jetons') return json({exclus: h.reglage('jt_exclus', ''), botsAuto: JT_BOTS.join(', '), force: h.reglage('jt_force', ''), sets: Object.keys(JT_SETS).map(k => ({id: k, nom: JT_SETS[k].nom})),
     lives: h.sql.exec('SELECT * FROM jt_lives ORDER BY n DESC LIMIT 5').toArray(),
     evenements: h.sql.exec('SELECT * FROM jt_evts ORDER BY n DESC LIMIT 40').toArray(),
     gains: h.sql.exec('SELECT * FROM jt_ex ORDER BY n DESC LIMIT 40').toArray().map(r => ({...jtExPublic(h, r), ts: r.ts, origine: r.origine, qui: jtNomDe(h, r.joueur).nom}))});
@@ -2263,4 +2277,185 @@ function jtAdmin(h, act, b) {
     const g = jtFrapper(h, jj.id, b.set, t, 'admin'); if (h.joueur(jj.id)) fNotif(h, jj.id, 'jt-gain', 0, g.n, 'sys'); jtSetFini(h, jj.id, b.set); return json({ok: true, numero: g.numero});
   }
   return null;
+}
+
+// ---------- Opus : progression globale sur LeClubi (jetons de complétion, non échangeables) ----------
+// Opus I « Viewer » : le chat, les lives, le site (Jeu du jour, boosters, cartes, Card Battle, forum, Balises, bits).
+// Opus II « Horreur » : les sons qui font peur à Clubi. Opus III « Jeux » : les sets de jetons des jeux (GTA VI…), voir JT_SETS.
+const OP_SONS = [['pouet', 'pouet'], ['fart', 'fart'], ['toctoc', 'toc toc'], ['meuh', 'meuh'], ['shot', 'shot'], ['screamer', 'screamer'], ['ghost', 'ghost breathing']];
+const OP_SAISONS = [['s1', 16], ['halloween', 17], ['s2', 32]];   // cartes officielles (la carte bonus 33 de la Saison 2 ne compte pas)
+const OPUS = {
+  viewer: {num: 'I', nom: 'Viewer', desc: 'Le chat, les lives, le site, les cartes et les boosters', jetons: [
+    {id: 'mot', nom: 'Premier mot', rar: 'commun', stat: 'lives', cible: 1, txt: 'Participer à ton premier live : 3 messages dans le chat, une récompense ou des bits.'},
+    {id: 'bavard', nom: 'Bavard', rar: 'peu', stat: 'messages', cible: 500, txt: 'Écrire 500 messages dans le chat pendant les lives.'},
+    {id: 'pilier', nom: 'Pilier du chat', rar: 'rare', stat: 'messages', cible: 5000, txt: 'Écrire 5 000 messages dans le chat pendant les lives.'},
+    {id: 'habitue', nom: 'Habitué', rar: 'commun', stat: 'lives', cible: 10, txt: 'Être présent à 10 lives différents (au moins 3 messages, une récompense ou des bits).'},
+    {id: 'fidele', nom: 'Fidèle', rar: 'rare', stat: 'lives', cible: 50, txt: 'Être présent à 50 lives différents.'},
+    {id: 'jdj', nom: 'Joueur du jour', rar: 'commun', stat: 'jdj', cible: 10, txt: 'Gagner 10 parties du Jeu du jour.'},
+    {id: 'serie', nom: 'Série de feu', rar: 'peu', stat: 'serie', cible: 7, txt: 'Tenir une série de 7 jours au Jeu du jour.'},
+    {id: 'cerveau', nom: 'Cerveau du Club', rar: 'legendaire', stat: 'jdj', cible: 100, txt: 'Gagner 100 parties du Jeu du jour.'},
+    {id: 'ouvreur', nom: 'Ouvreur', rar: 'commun', stat: 'boosters', cible: 5, txt: 'Ouvrir 5 boosters sur le site.'},
+    {id: 'accro', nom: 'Accro aux boosters', rar: 'rare', stat: 'boosters', cible: 50, txt: 'Ouvrir 50 boosters sur le site.'},
+    {id: 'collec', nom: 'Collectionneur', rar: 'peu', stat: 'cartes', cible: 50, txt: 'Obtenir 50 cartes, en live ou sur le site (Arcade comprise).'},
+    {id: 'saison', nom: 'Saison complète', rar: 'legendaire', stat: 'saison', cible: 0, txt: 'Avoir toutes les cartes d’une saison (Saison 1, Halloween ou Saison 2).'},
+    {id: 'duel', nom: 'Duelliste', rar: 'peu', stat: 'duel', cible: 10, txt: 'Gagner 10 parties de Clubi Card Battle.'},
+    {id: 'plume', nom: 'Plume du forum', rar: 'commun', stat: 'forum', cible: 10, txt: 'Écrire 10 messages sur le forum.'},
+    {id: 'balise', nom: 'Chasseur de Balises', rar: 'rare', stat: 'balises', cible: 6, txt: 'Retrouver les 6 Balises cachées sur les pages du site.'},
+    {id: 'mecene', nom: 'Mécène', rar: 'special', stat: 'bits', cible: 500, txt: 'Donner 500 bits au total pendant les lives.'}
+  ]},
+  horreur: {num: 'II', nom: 'Horreur', desc: 'Faire peur à Clubi avec les sons horreur', jetons: [
+    {id: 'frisson', nom: 'Premier frisson', rar: 'commun', stat: 'peur', cible: 5, txt: 'Faire peur à Clubi 5 fois avec les sons horreur.'},
+    {id: 'cauchemar', nom: 'Cauchemar récurrent', rar: 'peu', stat: 'peur', cible: 50, txt: 'Faire peur à Clubi 50 fois.'},
+    {id: 'terreur', nom: 'Terreur nocturne', rar: 'rare', stat: 'peur', cible: 100, txt: 'Faire peur à Clubi 100 fois.'},
+    {id: 'croquemitaine', nom: 'Le Croque-mitaine', rar: 'legendaire', stat: 'peur', cible: 1000, txt: 'Faire peur à Clubi 1 000 fois.'},
+    {id: 'orchestre', nom: 'Orchestre de l’effroi', rar: 'rare', stat: 'sons', cible: OP_SONS.length, txt: 'Utiliser au moins une fois chacun des sons horreur : ' + 'Pouet, !fart, Toc Toc, Meuh, Shot, Screamer, Ghost Breathing.'}
+  ]}
+};
+const OP_PALIERS = [
+  {pct: 25, txt: 'Titre « Habitué du Club » + 250 points', pts: 250, titre: 'Habitué du Club'},
+  {pct: 50, txt: 'Cadre d’avatar « Voie lactée » + 1 000 points', pts: 1000, item: 'c-etoiles'},
+  {pct: 75, txt: 'Bannière « Néons du Ronin » + 2 500 points', pts: 2500, item: 'b-neon'},
+  {pct: 100, txt: 'Titre « Légende du Club » + badge mythique + 5 000 points', pts: 5000, titre: 'Légende du Club', badge: 'op-legende'}
+];
+const JT_BOTS = ['streamelements', 'nightbot', 'streamlabs', 'moobot', 'fossabot', 'wizebot', 'soundalerts', 'sery_bot', 'commanderroot', 'streamerbot', 'botrixoficial',
+  'kofistreambot', 'pokemoncommunitygame', 'lumiastream', 'blerp', 'tangiabot', 'streamstickers', 'creatisbot', 'own3d', 'frostytoolsdotcom', 'anotherttvviewer', 'drapsnatt', 'lurxx'];
+function jtExclu(h, login) {
+  login = String(login || '').toLowerCase();
+  if (!login) return true;
+  if (JT_BOTS.includes(login) || /bot$/.test(login) || /^bot_/.test(login)) return true;
+  return String(h.reglage('jt_exclus', '')).toLowerCase().split(/[\s,;]+/).filter(Boolean).includes(login);
+}
+function opTables(h) {
+  if (h.opPret) return; h.opPret = true;
+  jtTables(h);
+  const q = s => h.sql.exec(s);
+  q(`CREATE TABLE IF NOT EXISTS op_cpt(joueur TEXT, cle TEXT, v INTEGER DEFAULT 0, PRIMARY KEY(joueur, cle))`);
+  q(`CREATE TABLE IF NOT EXISTS op_lives(n INTEGER PRIMARY KEY AUTOINCREMENT, debut INTEGER, dernier INTEGER, fin INTEGER DEFAULT 0)`);
+  q(`CREATE TABLE IF NOT EXISTS op_presence(live INTEGER, joueur TEXT, msgs INTEGER DEFAULT 0, ok INTEGER DEFAULT 0, PRIMARY KEY(live, joueur))`);
+  q(`CREATE TABLE IF NOT EXISTS op_obtenus(joueur TEXT, opus TEXT, jeton TEXT, ts INTEGER, rang INTEGER, PRIMARY KEY(joueur, opus, jeton))`);
+  q(`CREATE TABLE IF NOT EXISTS op_paliers(joueur TEXT, pct INTEGER, ts INTEGER, PRIMARY KEY(joueur, pct))`);
+  // nettoyage des bots qui avaient déjà gagné des jetons avant la liste d'exclusion
+  const bots = h.sql.exec('SELECT id, login FROM jt_viewers').toArray().filter(v => jtExclu(h, v.login)).map(v => v.id);
+  bots.forEach(id => jtRetirer(h, id));
+}
+function jtRetirer(h, id) {   // enlève tout ce qu'un compte exclu a gagné (jetons des jeux, compteurs, Opus)
+  h.run("UPDATE jt_ex SET joueur='retire' WHERE joueur=?", id);
+  h.run('DELETE FROM jt_compteurs WHERE joueur=?', id);
+  h.run(`UPDATE jt_echanges SET statut='impossible', fin=? WHERE statut='attente' AND (de=? OR a=?)`, Date.now(), id, id);
+  try { h.run('DELETE FROM op_cpt WHERE joueur=?', id); h.run('DELETE FROM op_obtenus WHERE joueur=?', id); h.run('DELETE FROM op_presence WHERE joueur=?', id); } catch (e) {}
+}
+function opAjout(h, id, cle, n) { opTables(h); h.run('INSERT INTO op_cpt(joueur,cle,v) VALUES(?,?,?) ON CONFLICT(joueur,cle) DO UPDATE SET v=v+excluded.v', id, cle, n); }
+function opCpt(h, id, cle) { const r = h.un('SELECT v FROM op_cpt WHERE joueur=? AND cle=?', id, cle); return r ? r.v : 0; }
+function opLive(h, creer) {
+  opTables(h);
+  const now = Date.now();
+  h.run('UPDATE op_lives SET fin=dernier WHERE fin=0 AND dernier<?', now - 8 * 3600e3);
+  let l = h.un('SELECT * FROM op_lives WHERE fin=0 ORDER BY n DESC LIMIT 1');
+  if (!l && creer) { h.run('INSERT INTO op_lives(debut,dernier) VALUES(?,?)', now, now); l = h.un('SELECT * FROM op_lives WHERE n=last_insert_rowid()'); }
+  else if (l) h.run('UPDATE op_lives SET dernier=? WHERE n=?', now, l.n);
+  return l;
+}
+// Présent à un live : 3 messages dans le chat, ou une récompense / des bits. Compte une fois par live.
+function opPresence(h, id, message) {
+  const l = opLive(h, true);
+  let p = h.un('SELECT * FROM op_presence WHERE live=? AND joueur=?', l.n, id);
+  if (!p) { h.run('INSERT INTO op_presence(live,joueur) VALUES(?,?)', l.n, id); p = {msgs: 0, ok: 0}; }
+  const msgs = p.msgs + (message ? 1 : 0), ok = p.ok || !message || msgs >= 3;
+  h.run('UPDATE op_presence SET msgs=?, ok=? WHERE live=? AND joueur=?', msgs, ok ? 1 : 0, l.n, id);
+  const nouveau = ok && !p.ok;
+  if (nouveau) opAjout(h, id, 'lives', 1);
+  return {ok, nouveau};
+}
+function opSon(nom) {
+  const r = jtNorm(nom); if (!r) return '';
+  const m = OP_SONS.find(x => (' ' + r + ' ').includes(' ' + x[1] + ' '));
+  return m ? m[0] : '';
+}
+const OP_CHAT = ['messages', 'lives', 'bits', 'peur', 'sons'];   // ce qui bouge pendant un live (évalué à chaque message, sans relire tout le site)
+function opStats(h, id, chat) {     // tout ce que mesurent les jetons Opus pour un viewer (compte du site ou simple viewer du chat)
+  opTables(h);
+  const j = h.joueur(id), v = h.un('SELECT login, nom FROM jt_viewers WHERE id=?', id) || {};
+  const login = (j && j.login) || v.login || '', nom = String((j && j.nom) || v.nom || '').toLowerCase();
+  const st = {messages: opCpt(h, id, 'messages'), lives: opCpt(h, id, 'lives'), bits: opCpt(h, id, 'bits'), peur: opCpt(h, id, 'peur'),
+    sons: OP_SONS.filter(s => opCpt(h, id, 's:' + s[0]) > 0).length, jdj: 0, serie: 0, boosters: 0, cartes: 0, duel: 0, forum: 0, balises: 0, saison: {v: 0, cible: 16}};
+  if (chat) return st;
+  if (login) {
+    st.cartes = h.un('SELECT COUNT(*) AS c FROM journal_cartes WHERE lower(pseudo) IN (?,?)', login, nom || login).c;
+    const ds = new Set(h.sql.exec('SELECT DISTINCT carte FROM journal_cartes WHERE lower(pseudo) IN (?,?)', login, nom || login).toArray().map(r => r.carte));
+    let best = null;
+    OP_SAISONS.forEach(([s, n]) => { let c = 0; for (let k = 1; k <= n; k++) if (ds.has(s + '-' + k)) c++; if (!best || c / n > best.v / best.cible) best = {v: c, cible: n}; });
+    st.saison = best;
+  }
+  if (j) {
+    st.jdj = h.un('SELECT COUNT(*) AS c FROM qparties WHERE joueur=? AND gagne=1', id).c;
+    try { st.serie = qSerie(h, id).meilleure || 0; } catch (e) {}
+    st.boosters = h.un('SELECT COUNT(*) AS c FROM boosters WHERE joueur=?', id).c;
+    st.cartes += h.un("SELECT COUNT(*) AS c FROM acartes WHERE joueur=? AND carte NOT IN ('la-cle-ancienne','le-coffre-ferme')", id).c;
+    st.duel = j.victoires || 0;
+    if (!h.fVues) forumTables(h);
+    st.forum = h.un('SELECT COUNT(*) AS c FROM forum_messages WHERE auteur=?', id).c;
+    st.balises = h.un(`SELECT 1 AS x FROM succes WHERE joueur=? AND kind='badge' AND cle='cachecache'`, id) ? 6 : Math.min(6, h.cacheDe(j).length);
+  }
+  return st;
+}
+function opValeur(st, t) { return t.stat === 'saison' ? st.saison : {v: st[t.stat] || 0, cible: t.cible}; }
+function opGlobal(h, id) {
+  const ob = h.un('SELECT COUNT(*) AS c FROM op_obtenus WHERE joueur=?', id).c;
+  let total = 0, fait = ob;
+  for (const k in OPUS) total += OPUS[k].jetons.length;
+  for (const k in JT_SETS) { total += JT_SETS[k].jetons.length; fait += h.un('SELECT COUNT(DISTINCT jeton) AS c FROM jt_ex WHERE joueur=? AND set_=?', id, k).c; }
+  return {fait, total, pct: total ? Math.floor(fait / total * 100) : 0};
+}
+// Donne les jetons Opus atteints (et les paliers de complétion). Renvoie les nouveaux jetons.
+function opEvaluer(h, id, chat) {
+  opTables(h);
+  const st = opStats(h, id, chat), now = Date.now(), nouveaux = [];
+  for (const k in OPUS) OPUS[k].jetons.forEach(t => {
+    if (chat && !OP_CHAT.includes(t.stat)) return;
+    const x = opValeur(st, t);
+    if (x.v < x.cible || h.un('SELECT 1 AS x FROM op_obtenus WHERE joueur=? AND opus=? AND jeton=?', id, k, t.id)) return;
+    const rang = h.un('SELECT COUNT(*) AS c FROM op_obtenus WHERE opus=? AND jeton=?', k, t.id).c + 1;
+    h.run('INSERT INTO op_obtenus(joueur,opus,jeton,ts,rang) VALUES(?,?,?,?,?)', id, k, t.id, now, rang);
+    nouveaux.push({opus: k, jeton: t.id, nom: t.nom, rang});
+  });
+  const j = h.joueur(id);
+  if (j) {
+    if (nouveaux.length) fNotif(h, id, 'op-gain', 0, 0, 'sys');
+    const g = opGlobal(h, id);
+    OP_PALIERS.forEach(p => {
+      if (g.pct < p.pct || h.un('SELECT 1 AS x FROM op_paliers WHERE joueur=? AND pct=?', id, p.pct)) return;
+      h.run('INSERT INTO op_paliers(joueur,pct,ts) VALUES(?,?,?)', id, p.pct, now);
+      if (p.pts) h.run('INSERT OR IGNORE INTO bonus(joueur,cle,pts,ts) VALUES(?,?,?,?)', id, 'op-palier-' + p.pct, p.pts, now);
+      if (p.titre) h.run(`INSERT OR IGNORE INTO succes(joueur,kind,cle,ts,src) VALUES(?,?,?,?,?)`, id, 'titre', p.titre, now, 'opus');
+      if (p.badge) h.run(`INSERT OR IGNORE INTO succes(joueur,kind,cle,ts,src) VALUES(?,?,?,?,?)`, id, 'badge', p.badge, now, 'opus');
+      if (p.item && !h.un('SELECT 1 AS x FROM bq_achats WHERE joueur=? AND item=?', id, p.item)) h.run('INSERT INTO bq_achats(joueur,item,prix,jour,ts) VALUES(?,?,?,?,?)', id, p.item, 0, jourParis(), now);
+      fNotif(h, id, 'op-palier', 0, p.pct, 'sys');
+    });
+  }
+  return nouveaux;
+}
+function opMessages(h, nom, nouveaux) {
+  if (!nouveaux.length) return [];
+  const l = nouveaux.map(n => '« ' + n.nom + ' » (Opus ' + OPUS[n.opus].nom + ')');
+  return ['🏅 ' + nom + ' débloque ' + (l.length > 1 ? 'les jetons ' + l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : 'le jeton ' + l[0]) + ' ! Ta progression : ' + JT_SITE + '#progression'];
+}
+function opRoute(h, j) {
+  opTables(h);
+  const id = j ? j.id : '';
+  if (j) { opEvaluer(h, id); jtRattraper(h, j); }
+  const st = j ? opStats(h, id) : null;
+  const opus = Object.keys(OPUS).map(k => {
+    const O = OPUS[k];
+    const jetons = O.jetons.map(t => {
+      const ob = j ? h.un('SELECT ts, rang FROM op_obtenus WHERE joueur=? AND opus=? AND jeton=?', id, k, t.id) : null, x = st ? opValeur(st, t) : {v: 0, cible: t.stat === 'saison' ? 16 : t.cible};
+      return {id: t.id, nom: t.nom, rar: t.rar, txt: t.txt, v: Math.min(x.v, x.cible), cible: x.cible, obtenu: !!ob, ts: ob ? ob.ts : 0, rang: ob ? ob.rang : 0,
+        total: h.un('SELECT COUNT(*) AS c FROM op_obtenus WHERE opus=? AND jeton=?', k, t.id).c};
+    });
+    return {id: k, num: O.num, nom: O.nom, desc: O.desc, jetons, fait: jetons.filter(x => x.obtenu).length, total: jetons.length};
+  });
+  const jeux = Object.keys(JT_SETS).map(k => ({id: k, nom: JT_SETS[k].nom, fait: j ? h.un('SELECT COUNT(DISTINCT jeton) AS c FROM jt_ex WHERE joueur=? AND set_=?', id, k).c : 0, total: JT_SETS[k].jetons.length}));
+  const g = j ? opGlobal(h, id) : {fait: 0, total: opus.reduce((a, o) => a + o.total, 0) + jeux.reduce((a, x) => a + x.total, 0), pct: 0};
+  const pts = j ? h.un("SELECT COALESCE(SUM(pts),0) AS s FROM bonus WHERE joueur=? AND (cle LIKE 'op-palier-%' OR cle LIKE 'jetons-set-%' OR cle LIKE 'jt-vente-%')", id).s : 0;
+  return json({opus, jeux, global: {...g, complets: opus.filter(o => o.fait === o.total).length + jeux.filter(x => x.fait === x.total).length, nbOpus: opus.length + 1, pts},
+    paliers: OP_PALIERS.map(p => ({pct: p.pct, txt: p.txt, ok: j ? !!h.un('SELECT 1 AS x FROM op_paliers WHERE joueur=? AND pct=?', id, p.pct) : false})), connecte: !!j});
 }
